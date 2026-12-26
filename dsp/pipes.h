@@ -21,7 +21,7 @@ enum { SCOTTISH, GERMAN };
  * size of the real one; ours is a baritone, an octave lower and as much bigger (DEEPER) */
 inline float german(float hz) { static const float L[18] = {-9, -9, -10, -12, -13, -13, -11, -8, -3.5f, -2.5f, -6, -8, -10, -15, -23, -27, -29, -30}; const float x = clampf(std::log2(hz / 220.f) * 3, 0, 27); const int i = std::min(16, (int)x); return x > 17 ? -30 - 2.2f * (x - 17) : L[i] + (L[i + 1] - L[i]) * (x - (float)i); }
 constexpr float DEEPER = .72f;      /* octaves its hill lies lower */
-struct Knobs { int kind = SCOTTISH; int root = 62; float drones = .5f, reed = .5f, warm = .5f, life = .5f, beat = .4f, wood = .5f, room = .3f, size = .5f, volume = .6f, sloppy = .5f; };
+struct Knobs { int kind = SCOTTISH; int root = 62; float drones = .5f, reed = .5f, warm = .5f, life = .5f, beat = .4f, wood = .5f, room = .3f, size = .5f, volume = .6f, sloppy = .5f, juice = 0; };      /* juice: how fat a change of tone is. 0 = bare fingers (the German one, approved so) */
 struct Colour { float re[K], im[K]; };
 /* the bag: the arm presses, the lungs refill. 1 = the pressure he wants */
 struct Bag { float p = 0, want = 0, slow = 0, to = 0, breath = 0, at = 2.5f, len = 1, t = 0, fast = 0, y = 0; Rng r;
@@ -41,7 +41,13 @@ struct Reed {   /* one drone */
     float run() { inc += dinc; ph += inc; if (ph >= 1) ph -= 1; const float c = std::cos(TAU * (float)ph), q = std::sin(TAU * (float)ph); float x = c, y = q, o = 0;
         for (int k = 0; k < n; ++k) { ar[k] += dr[k]; ai[k] += di[k]; o += ar[k] * x - ai[k] * y; const float z = x * c - y * q; y = x * q + y * c; x = z; } return o; }
 };
+/* a tone that was just left: the wood keeps its low overtones for a moment, so it melts into the next one */
+struct Tail { static constexpr int T = 12; double ph = 0; float inc = 0, t = 9, tau = .1f, g = 0, re[T]{}, im[T]{}, env = 0, denv = 0;
+    void step(float dt) { t += dt; const float to = t > 1.2f ? 0 : g * (1 - std::exp(-t / .007f)) * std::exp(-t / tau); denv = (to - env) / CB; }
+    float run() { env += denv; if (t > 1.3f) return 0; ph += inc; if (ph >= 1) ph -= 1; const float c = std::cos(TAU * (float)ph), q = std::sin(TAU * (float)ph); float u = c, v = q, o = 0; for (int k = 0; k < T; ++k) { o += re[k] * u - im[k] * v; const float z = u * c - v * q; v = u * q + v * c; u = z; } return o * env; } };
 struct Chanter {
+    /* JUICE */
+    Tail tail[4]; int tailAt = 0; float shade = 0, sigh = 0, sighT = .07f, tNote = 9, vph = 0, vin = 0, bent = 0, under = 0, wah[K]{}; double ph2 = 0; Rng jr;
     double ph = 0; float inc = 0, dinc = 0, hz = 0, hzTo = 294, hzFrom = 294, x = 1, xT = .004f, y = 1, yT = .006f, ar[K]{}, ai[K]{}, dr[K]{}, di[K]{}, wr[K]{}, wi[K]{}, tune = 0, puff = 0, nz = 0, n1 = 0, n2 = 0, amp = 0, last = 0; Colour from{}, to{}; int key = -999, via = -999; float viaT = 0; bool gate = false; Rng r;
     static void row(int st, float *lv, float *ph) {   /* a key between two holes is a hole half covered: between its neighbours, a little duller */
         const int N = (int)(sizeof ROWS / sizeof ROWS[0]); int i = 0; while (i < N - 2 && ROWS[i + 1].step <= st) ++i; const float f = clampf((float)(st - ROWS[i].step) / (float)(ROWS[i + 1].step - ROWS[i].step), 0, 1); const bool half = f > .01f && f < .99f;
@@ -57,21 +63,32 @@ struct Chanter {
         const float g = dB((s.kind == GERMAN ? -2.6f : -1.6f) - 8.5f * std::log10(after));      /* equally loud for the ear, nearly: a hole keeps a little of its own */ for (int k = 0; k < K; ++k) { const float a = g * dB(lv[k]) * (1 + .10f * s.life * r.bi()), q = p[k] + .12f * s.life * r.bi() * std::min(1.f, .2f * k); o.re[k] = a * std::cos(q); o.im[k] = a * std::sin(q); } }
     /* the fingers: quick, never two alike. A leap over several holes now and then touches a tone on the way */
     void finger(int st, const Knobs &s) { via = -999; const int leap = std::abs(st - key); if (key > -900 && leap > 3 && .5f + .5f * r.bi() < .55f * s.sloppy) { const int mid = st > key ? key + leap / 2 : st + (leap + 1) / 2; via = st; viaT = .004f + .006f * s.sloppy * (.5f + .5f * r.bi()); st = mid; } go(st, s); }
-    void go(int st, const Knobs &s) { const float m = smooth(y); for (int k = 0; k < K; ++k) { from.re[k] += (to.re[k] - from.re[k]) * m; from.im[k] += (to.im[k] - from.im[k]) * m; } hzFrom = hz > 0 ? hz : mtof((float)s.root) * pure(st); hzTo = mtof((float)s.root) * pure(st); if (key < -900) hzFrom = hzTo; const float low = std::sqrt(clampf(440 / hzTo, .6f, 2.5f)); colour(st, s, to); if (key < -900) from = to; x = y = 0; xT = (.0022f + .0014f * (.5f + .5f * r.bi())) * low; yT = (.0050f + .0025f * (.5f + .5f * r.bi())) * low; puff = 1; tune = 1.2f * s.life * r.bi(); key = st; }
+    void go(int st, const Knobs &s) {
+        if (s.juice > 0 && key > -900 && st != key) { Tail &q = tail[tailAt = (tailAt + 1) & 3]; q.ph = ph; q.inc = inc; q.t = 0; q.env = 0; q.tau = .060f + .075f * std::min(1.f, tNote / .35f); q.g = s.juice * (.30f + .35f * std::min(1.f, tNote / .25f)); for (int k = 0; k < Tail::T; ++k) { const float a = dB(-1.6f * k); q.re[k] = ar[k] * a; q.im[k] = ai[k] * a; } }
+        const float m = smooth(y); for (int k = 0; k < K; ++k) { from.re[k] += (to.re[k] - from.re[k]) * m; from.im[k] += (to.im[k] - from.im[k]) * m; } hzFrom = hz > 0 ? hz : mtof((float)s.root) * pure(st); hzTo = mtof((float)s.root) * pure(st); if (key < -900) hzFrom = hzTo; const float low = std::sqrt(clampf(440 / hzTo, .6f, 2.5f)); colour(st, s, to); if (key < -900) from = to; x = y = 0; xT = (.0022f + .0014f * (.5f + .5f * r.bi())) * low; yT = (.0050f + .0025f * (.5f + .5f * r.bi())) * low; puff = 1; tune = 1.2f * s.life * r.bi();
+        if (s.juice > 0) { const float j = s.juice, leap = key < -900 ? 0 : (float)std::abs(st - key), u = .5f + .5f * jr.bi(); hzFrom *= std::exp2(bent / 1200); xT = j * (.011f + .0016f * std::min(9.f, leap)) * (.85f + .3f * u) + (1 - j) * xT; yT = j * (.018f + .0015f * std::min(9.f, leap)) + (1 - j) * yT;      /* the finger rolls off the hole */
+            sigh = -j * (20 + 5 * std::min(8.f, leap)) * (.7f + .6f * u); sighT = .060f + .045f * u; shade = std::max(shade * .5f, std::min(1.f, .55f + .06f * leap)) ; puff *= 1 - .5f * j; tNote = 0; }
+        key = st; }
     void step(float sr, const Bag &b, const Knobs &s) {
         const float dt = CB / sr; if (via > -900 && (viaT -= dt) <= 0) { const int st = via; via = -999; go(st, s); }
         x = std::min(1.f, x + dt / xT); y = std::min(1.f, y + dt / yT); puff *= std::exp(-dt / .006f);
+        const float J = s.juice; if (J > 0) { tNote += dt; shade *= std::exp(-dt / .15f); sigh *= std::exp(-dt / sighT); vph += dt * (4.5f + .5f * b.lean); if (vph >= 1) vph -= 1; const float v = smooth((tNote - .38f) / .9f); vin += (v - vin) * (1 - std::exp(-dt / .03f)); for (auto &q : tail) q.step(dt); }
         const float on = gate ? smooth((b.p - .55f) / .25f) : 0; amp += (on - amp) * (1 - std::exp(-dt / (gate ? .010f : .018f))); const float wake = clampf(1 - b.p, 0, 1);
-        hz = hzFrom * std::pow(hzTo / hzFrom, smooth(x)); const float to_ = hz * std::exp2((tune + 2.2f * b.lean - 130 * wake * wake + 150 * std::max(0.f, b.p - 1)) / 1200) / sr; if (inc <= 0) inc = to_; dinc = (to_ - inc) / CB;
-        const float m = smooth(y), dip = 1 - .38f * std::sin(PI * y) * (y < 1), g = amp * dip; const float nyq = std::min(12000.f, .42f * sr);
+        bent = J > 0 ? sigh * smooth(x) - J * 7.f * vin * (1 - std::cos(TAU * vph)) : 0;      /* found from below; later the finger beats over the hole beneath, which only ever flattens */
+        hz = hzFrom * std::pow(hzTo / hzFrom, smooth(x)); const float to_ = hz * std::exp2((tune + bent + 2.2f * b.lean - 130 * wake * wake + 150 * std::max(0.f, b.p - 1)) / 1200) / sr; if (inc <= 0) inc = to_; dinc = (to_ - inc) / CB;
+        const float m = smooth(y), dip = 1 - (.38f - .34f * J) * std::sin(PI * y) * (y < 1), g = amp * dip; const float nyq = std::min(12000.f, .42f * sr);
+        /* a tone begins dark and thick, like a mouth that opens: a hill climbs from 480 Hz upward while the top follows */
+        if (J > 0) { const float z = J * shade, at = 480 * std::exp2(1.5f * (1 - shade)), pulse = J * vin * std::cos(TAU * vph); for (int k = 0; k < K; ++k) { const float f = hz * (float)(k + 1), a = std::log2(f / at) / .55f; wah[k] = dB(z * (7.f * std::exp(-a * a) + 1.5f - 6.5f * clampf(std::log2(f / 1100), 0, 2.6f)) + .5f * pulse * std::min(3, k)); } under += (.30f * z * amp - under) * (1 - std::exp(-dt / .012f)); }
         for (int k = 0; k < K; ++k) { const float rate = std::min(1.f, dt * (3.f + .5f * k)), kick = std::sqrt(rate) * 1.2f; wr[k] += r.bi() * kick - wr[k] * rate; wi[k] += r.bi() * kick - wi[k] * rate;
-            const float open = hz * (float)(k + 1) < nyq ? 1.f : 0.f, w = .022f * s.life * dB(-.35f * k), lean = 1 + .045f * b.lean * std::min(7, k);      /* more pressure: the overtones first */
+            const float open = hz * (float)(k + 1) < nyq ? 1.f : 0.f, w = .022f * s.life * dB(-.35f * k), lean = (1 + .045f * b.lean * std::min(7, k)) * (J > 0 ? wah[k] : 1.f);      /* more pressure: the overtones first */
             const float a = open * g * lean * (from.re[k] + (to.re[k] - from.re[k]) * m) + open * g * w * wr[k], c = open * g * lean * (from.im[k] + (to.im[k] - from.im[k]) * m) + open * g * w * wi[k]; dr[k] = (a - ar[k]) / CB; di[k] = (c - ai[k]) / CB; }
         nz = amp * (.010f + .10f * puff * (.6f + .4f * s.life)); }
     float run() { inc += dinc; ph += inc; if (ph >= 1) ph -= 1; const float c = std::cos(TAU * (float)ph), q = std::sin(TAU * (float)ph); float u = c, v = q, o = 0;
         for (int k = 0; k < K; ++k) { ar[k] += dr[k]; ai[k] += di[k]; o += ar[k] * u - ai[k] * v; const float z = u * c - v * q; v = u * q + v * c; u = z; }
         /* the reed's own rattle: air only while the reed is open, no hiss */
-        n1 += .22f * (r.bi() - n1); n2 += .05f * (n1 - n2); const float open = std::max(0.f, last); last = o; return o + nz * (n1 - n2) * (.3f + 1.4f * open); }
+        n1 += .22f * (r.bi() - n1); n2 += .05f * (n1 - n2); const float open = std::max(0.f, last); last = o; if (under > 1e-5f) { ph2 += .5 * inc; if (ph2 >= 1) ph2 -= 1; const float h = TAU * (float)ph2; o += under * (std::cos(h) + .5f * std::cos(3 * h + .8f)); }      /* the reed half awake speaks an octave below itself for a moment: the weight in the leap */
+        for (auto &t : tail) if (t.t < 1.3f) o += t.run();
+        return o + nz * (n1 - n2) * (.3f + 1.4f * open); }
 };
 struct Near {   /* the player's own body, the ground, the walls: a few early reflections, each duller */
     Delay d; float z[2]{}; int n[2][7]; float g[2][7];
