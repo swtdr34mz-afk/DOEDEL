@@ -1,8 +1,9 @@
 # HANDOFF - DÖDEL (two bagpipes in one: SCOTTISH and GERMAN; in the DAW and in files: DOEDEL)
 
-## State (26.12.2026)
-- The plugin is built around the accepted sound and the accepted panel (draft 1). First pull request with the labels `test` and `hold`. Test version 1 was liked; "too low" at GERMAN OCT -2 -> he has +1, 0, -1 now. Test version 2: the bag wails and dies (BAG), real figures in the upper half of GRACE, the reed rattles (LIFE, Scot only).
-- Next: his word on the test version. Then take off both labels (all systems build, it merges, 1.0 comes out by itself), before that: the website's card, the manual, the Discord text (the skill for the workflow says where).
+## State (27.12.2026)
+- Released as 1.0 (freed on 27.12.2026 after test version 2). Card, manual and Discord text are in the website's repository.
+- GERMAN has the octaves +1, 0, -1 on purpose: at -2 the tune lay on its own drones.
+- Open: nothing. Not heard by anyone on a Mac or on Linux yet.
 
 ## Decisions
 - One plugin with both pipes. SCOTTISH = the normal, higher one. GERMAN = a baritone / bass, an octave below the real one. Both sounds are accepted and must stay: `GER` in `tools/demo2.py`, `NEW` in `tools/demo3.py` = the start values in `src/PluginProcessor.h` (`DEF`).
