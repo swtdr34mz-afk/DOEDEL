@@ -37,7 +37,7 @@ z=inlay(z,down(g)*np.clip(1.0-.55*np.clip(wear-1.15,0,1)+.06*fib,0,1),FOIL)
 # ---- the name: a bag blown up tight. A ridge of light above, shade below, a stitched edge
 nx=552; n=Image.new('L',(W*k,130*k),0); put(n,nx,HEAD+4,'DÖDEL',47,1.5,f=NAME); A=np.asarray(n).astype('f4')/255; D=nd.distance_transform_edt(A>.5)/k; hgt=np.sqrt(np.clip(1-(1-np.clip(D/6.5,0,1))**2,0,1)); hgt=nd.gaussian_filter(hgt,.7*k); gy,gx=np.gradient(hgt*6.5,1/k); nz=1/np.sqrt(1+gx**2+gy**2); lx,ly,lz=-.50,-.62,.60; dif=np.clip((-gx*lx-gy*ly+lz)*nz,0,1); hx_,hy_,hz=lx,ly,lz+1; l=math.sqrt(hx_**2+hy_**2+hz**2); sp=np.clip((-gx*hx_-gy*hy_+hz)*nz/l,0,1)**60
 full=lambda a:np.pad(cv2.resize(a.astype('f4'),(W,130),interpolation=cv2.INTER_AREA),((0,H-130),(0,0))); am=full(A); 
-if not GER: yk,xk=np.mgrid[0:130*k,0:W*k].astype('f4')/(100*k); x0=int(400*k); x1=int(700*k); base=np.zeros((130*k,W*k,3),'f4'); base[:,x0:x1]=Q.tartan(xk[:,x0:x1]+.12,yk[:,x0:x1]+.62,100*k,.0125,5)[0]*2.3
+if not GER: yk,xk=np.mgrid[0:130*k,0:W*k].astype('f4')/(100*k); x0=int(400*k); x1=int(700*k); base=np.zeros((130*k,W*k,3),'f4'); base[:,x0:x1]=Q.tartan(xk[:,x0:x1]+.0775,yk[:,x0:x1]+.37,100*k,.0125,5)[0]*2.9
 else: gr=Q.field((130*k,W*k),5*k,1.6*k,5,4)[...,None]; base=np.array([.205,.080,.024])*(1+.13*gr).astype('f4')
 sh=nd.shift(nd.gaussian_filter(am,3.),(4,3),order=1); z=z*(1-.75*sh*(1-am))[...,None]; body=np.stack([full(base[...,i]*(.16+2.3*dif**1.5)*A) for i in range(3)],-1)+full(sp*A)[...,None]*np.array([1.,.93,.82])*(.10 if not GER else .28); z=z*(1-am[...,None])+body
 rim=nd.gaussian_filter(A,.4*k); E=np.exp(-((nd.distance_transform_edt(A<.5)/k-2.2)/.75)**2)*(A<.5); z=inlay(z,full(E),FOIL,1.7,.6)
@@ -52,7 +52,7 @@ def flat(im,x,y,s):      # a proper flat sign
     d=ImageDraw.Draw(im); w=max(1,int(s*.085*k)); x*=k; y*=k; u=s*k; d.line([(x,y-.42*u),(x,y+.30*u)],fill=255,width=w); d.line([(x,y+.02*u),(x+.10*u,y-.045*u),(x+.19*u,y-.02*u),(x+.21*u,y+.07*u),(x+.14*u,y+.18*u),(x,y+.30*u)],fill=255,width=w,joint='curve')
 cx,cy=P(mx,my,BZ+.02); put(lit,cx,cy-14,'HIGHLAND' if not GER else 'MINOR',20.5 if not GER else 29,.6); b=new(); dim=new(); put(b,cx,cy+11,'PURE',18,1.4)
 if GER: put(b,cx,cy+32,'ON A',16,.8)
-else: put(b,cx-4,cy+32,'ON B',16,.8); flat(b,cx+20,cy+31,16)
+else: put(b,cx-4,cy+32,'ON B',16,.8); flat(b,cx+16.5,cy+31,16)
 for i,t in enumerate(FL): note(b if i in tones else dim,*on(i,.815),t,18.5 if i in tones else 16)
 z=inlay(z,down(b),FOIL*1.05,1.8,.66); z=inlay(z,down(dim)*.60,FOIL*.62,1.4,.5); rr=new(); x,y=on(ROOT,.815); ImageDraw.Draw(rr).ellipse([(x-14)*k,(y-14)*k,(x+14)*k,(y+14)*k],outline=255,width=int(1.6*k)); z=inlay(z,down(rr),FOIL*1.05,1.7,.6)
 # ---- what glows
