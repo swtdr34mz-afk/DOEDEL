@@ -77,6 +77,7 @@ public:
     int whole(int p) const { return juce::roundToInt(value(p)); }
     /* the other pipe, with its own knobs: they come back as they were left (message thread) */
     void take(int pipe);
+    void settle();                              /* PIPE was moved from outside (automation, MIDI): the knobs follow (message thread) */
     void sound(const float *v);                  /* a whole sound: everything that is `ofTheSound` */
     float kept(int pipe, int p) const { return other[pipe][p].load(); }
     /* for the picture */
@@ -96,8 +97,11 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void handle(const juce::MidiMessage &);
     void play(int note, int ch); void stop(int note);
-    float of(int pipe, int p) const { return pipe == instNow || (splitNow && p >= TAPE_) || !ddp::ofThePipe(p) ? value(p) : other[pipe][p].load(); }
-    static constexpr int TAPE_ = ddp::TAPE;
+    static bool ofTheKey(int p) { return p == ddp::KIND || p == ddp::ROOT; }      /* each pipe is built in its own key; side by side they share one */
+    /* what a knob of this pipe says: the knobs on the panel belong to `knobs`, the other pipe's values lie in `other`. While they change hands (-1) both are read there */
+    float of(int pipe, int p) const { return pipe == knobs.load() || !(ddp::ofThePipe(p) || (ofTheKey(p) && !splitNow)) ? value(p) : other[pipe][p].load(); }
+    int keyOf(int pipe, int p) const { return juce::roundToInt(of(pipe, p)); }
+    void swap(int from, int to);
     int engine(int note) const { return splitNow ? (note < ddp::SPLITKEY ? ddp::GERMAN : ddp::SCOTTISH) : instNow; }
     void silence(); void choose(); void controls(bool atOnce = false); void phrase(int samples); void render(float *, float *, int);
     dp::Pipes pipe[ddp::NPIPES]; dp::Tape tape; pk::Brake brake; swtd::Tuning tuning; scales::Tone tone[128] {}; bool retune = false;
@@ -105,7 +109,7 @@ private:
     struct Hand { Down held[32]; int n = 0, solo = -1, ch = 1, left = 0; void press(Down); void lift(int note); } hand[ddp::NPIPES];      /* the keys that are down, the last one sounds; how long the last tone still rings on */
     bool splitNow = false, pedal = false, waits[128] {}, isDown[128] {}; int instNow = 0;
     float cc2 = 1, cc11 = 1, wheel = 0, bendAll = 0, pressAll = 0, bend[17] {}, press[17] {}, vol = 1, exprNow = 1; bool halted = false, rolls = false; int untilControls = 0;
-    juce::RangedAudioParameter *params[ddp::NPARAM] {}; std::atomic<float> *raw[ddp::NPARAM] {}; std::atomic<float> other[ddp::NPIPES][ddp::NPARAM] {}; std::atomic<bool> changing { false };
+    juce::RangedAudioParameter *params[ddp::NPARAM] {}; std::atomic<float> *raw[ddp::NPARAM] {}; std::atomic<float> other[ddp::NPIPES][ddp::NPARAM] {}; std::atomic<int> knobs { ddp::SCOTTISH };
     std::atomic<uint32_t> tones { 0 }; std::atomic<int> fingers[ddp::NPIPES] {}, blocks { 0 }; std::atomic<float> droneShown[ddp::NPIPES][3] {}, swayShown { 0 }; std::atomic<bool> anyDrone { false };
     juce::CriticalSection nameLock; juce::String user, otherUser; int otherProgram = 1; std::vector<float> L, R;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DoedelProcessor)

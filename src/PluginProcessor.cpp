@@ -51,14 +51,14 @@ void DoedelProcessor::prepareToPlay(double sr, int block)
 /* every 64 samples: the knobs glide. The colours are only worked out again while something moves */
 void DoedelProcessor::controls(bool atOnce)
 {
-    exprNow += (juce::jlimit(0.f, 1.f, cc2 * cc11) - exprNow) * (atOnce ? 1.f : .2f); tape.set(tapeOf(value(TAPE))); if (changing.load()) return;
+    exprNow += (juce::jlimit(0.f, 1.f, cc2 * cc11) - exprNow) * (atOnce ? 1.f : .2f); tape.set(tapeOf(value(TAPE)));
     const float sag = value(SAG) / 3.f;
     for (int k = 0; k < NPIPES; k++) {
         auto &q = pipe[k]; auto &s = q.s; bool moved = retune; const bool now = atOnce || q.asleep(); auto g = [&](float &a, float b) { if (a == b) return; moved = true; a = now || std::abs(b - a) < 2e-4f ? b : a + (b - a) * .16f; }; auto h = [&](auto &a, auto b) { if (a != b) { a = b; moved = true; } };
-        const float bag = of(k, BAG); g(s.drones, of(k, DRONES)); g(s.reed, of(k, REED)); g(s.wood, of(k, WOOD)); g(s.warm, of(k, WARM)); g(s.life, of(k, LIFE)); g(s.beat, 2 * of(k, BEAT)); g(s.size, of(k, SIZE)); h(s.root, rootKey(k, whole(ROOT))); h(s.oct, juce::roundToInt(of(k, OCT))); h(s.pureOn, value(TUNE) < .5f); h(s.semis, tuning.connected() ? tuning.semis : (const float *)nullptr);
+        const float bag = of(k, BAG); g(s.drones, of(k, DRONES)); g(s.reed, of(k, REED)); g(s.wood, of(k, WOOD)); g(s.warm, of(k, WARM)); g(s.life, of(k, LIFE)); g(s.beat, 2 * of(k, BEAT)); g(s.size, of(k, SIZE)); h(s.root, rootKey(k, keyOf(k, ROOT))); h(s.oct, juce::roundToInt(of(k, OCT))); h(s.pureOn, value(TUNE) < .5f); h(s.semis, tuning.connected() ? tuning.semis : (const float *)nullptr);
         s.room += (of(k, ROOM) - s.room) * (now ? 1.f : .16f); s.juice = of(k, JUICE); s.grace = of(k, GRACE); s.vib = of(k, VIB) * (.95f / .55f); s.bag = 2 * bag; s.up = .24f * std::exp2(2.4f * (bag - .5f)) * (1 + .8f * sag); q.bag.quick = .028f * (1 + 2.f * sag); q.sag = sag;
         for (int i = 0; i < 3; i++) s.on[i] = of(k, D1 + i) > .5f;
-        q.mask = scales::mask(juce::jlimit(0, scales::NSCALES - 1, whole(KIND))); s.volume = .32f;
+        q.mask = scales::mask(juce::jlimit(0, scales::NSCALES - 1, keyOf(k, KIND))); s.volume = .32f;
         const int c = hand[k].ch; const bool own = value(MPE) > .5f && c > 1; q.ch.bend = bendAll + (own ? bend[c] : 0.f); q.ch.push += (juce::jmax(pressAll, own ? press[c] : 0.f) - q.ch.push) * .16f; q.ch.wheel += (wheel - q.ch.wheel) * .16f;
         if (moved && !atOnce) { q.setup(); q.repaint(); } }
     retune = false;
@@ -66,7 +66,6 @@ void DoedelProcessor::controls(bool atOnce)
 /* the other pipe, or both at once: before the block's notes, so that the first one already belongs to it */
 void DoedelProcessor::choose()
 {
-    if (changing.load()) return;
     const bool s = value(SPLIT) > .5f; const int in = whole(INST); if (s != splitNow) { silence(); splitNow = s; instNow = in; } else if (in != instNow) { if (!splitNow) silence(); instNow = in; }      /* (with SPLIT the names only say whose knobs these are) */
 }
 void DoedelProcessor::silence() { for (auto &q : pipe) q.bagOff(); for (auto &h : hand) h = {}; for (auto &t : tone) t.on = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
@@ -82,9 +81,10 @@ void DoedelProcessor::Hand::press(Down d) { lift(d.note); if (n == 32) { for (in
 void DoedelProcessor::Hand::lift(int note) { int k = 0; for (int i = 0; i < n; i++) if (held[i].note != note) held[k++] = held[i]; n = k; }
 void DoedelProcessor::play(int n, int ch)
 {
-    if (tuning.skips(n)) return;
+    if (tuning.skips(n)) { stop(n); return; }
     halted = false; const int k = engine(n); const bool on = value(SCALE) > .5f;
-    const auto t = scales::map(n, !on ? scales::OFF : value(BLACK) > .5f ? scales::BLACK : scales::WHITE, juce::jlimit(0, scales::NSCALES - 1, whole(KIND)), rootKey(k, whole(ROOT)), splitNow && k == GERMAN ? SPLITKEY - 12 : SPLITKEY); tone[n] = t; if (!t.on) return;
+    const auto t = scales::map(n, !on ? scales::OFF : value(BLACK) > .5f ? scales::BLACK : scales::WHITE, juce::jlimit(0, scales::NSCALES - 1, keyOf(k, KIND)), rootKey(k, keyOf(k, ROOT)), splitNow && k == GERMAN ? SPLITKEY - 12 : SPLITKEY); if (!t.on) { stop(n); return; }      /* (the pedal may still hold this key from before it fell silent) */
+    tone[n] = t;
     hand[k].press({ n, ch }); hand[k].left = (int)(.30f * (float)getSampleRate()); pipe[k].play(t.st);
 }
 void DoedelProcessor::stop(int n)
@@ -138,14 +138,18 @@ void DoedelProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuff
     for (int k = 0; k < NPIPES; k++) { auto &q = pipe[k]; const bool on = q.ch.gate && q.ch.key > -900; if (on) t |= 1u << ((((q.s.root + q.ch.key) % 12) + 12) % 12); fingers[k] = on ? q.ch.key : SILENT; for (int i = 0; i < 3; i++) { const float a = q.drone[i].n > 0 ? q.drone[i].amp : 0.f; droneShown[k][i] = a; any = any || a > .05f; } if (q.bag.p > .3f) sway = q.bag.lean; }
     tones = t; swayShown = sway; anyDrone = any;
 }
-void DoedelProcessor::take(int to)
+/* The knobs on the panel go to the other pipe. In this order the audio thread never sees half of it: the old pipe's values are put away first, then nobody reads the knobs, then they move */
+void DoedelProcessor::swap(int from, int to)
 {
-    const int from = whole(INST); if (to == from || to < 0 || to >= NPIPES) return;
-    auto mine = [this](int p) { return ofThePipe(p) || (value(SPLIT) < .5f && (p == KIND || p == ROOT)); };      /* each is built in its own key; side by side they share one */
-    changing = true; float v[NPARAM]; for (int p = 0; p < NPARAM; p++) { v[p] = other[to][p].load(); if (mine(p)) other[from][p] = value(p); }
-    params[INST]->setValueNotifyingHost(params[INST]->convertTo0to1((float)to)); for (int p = 0; p < NPARAM; p++) if (mine(p)) params[p]->setValueNotifyingHost(params[p]->convertTo0to1(v[p]));
-    changing = false; const auto u = userName(); setUserName(otherUser); otherUser = u; otherProgram = program.exchange(otherProgram);
+    const bool both = value(SPLIT) > .5f; auto mine = [both](int p) { return ofThePipe(p) || (!both && ofTheKey(p)); };
+    for (int p = 0; p < NPARAM; p++) if (mine(p)) other[from][p] = value(p);
+    if (both) for (int p : { KIND, ROOT }) other[to][p] = value(p);
+    knobs = -1; if (whole(INST) != to) params[INST]->setValueNotifyingHost(params[INST]->convertTo0to1((float)to));
+    for (int p = 0; p < NPARAM; p++) if (mine(p)) params[p]->setValueNotifyingHost(params[p]->convertTo0to1(other[to][p].load()));
+    knobs = to; const juce::ScopedLock l(nameLock); std::swap(user, otherUser); otherProgram = program.exchange(otherProgram);
 }
+void DoedelProcessor::take(int to) { settle(); if (to != knobs.load() && to >= 0 && to < NPIPES) swap(knobs.load(), to); }
+void DoedelProcessor::settle() { const int from = knobs.load(), to = whole(INST); if (from >= 0 && from != to) swap(from, to); }
 void DoedelProcessor::sound(const float *v)
 {
     take(juce::roundToInt(v[INST])); for (int p = 0; p < NPARAM; p++) if (p != INST && ofTheSound(p)) params[p]->setValueNotifyingHost(params[p]->convertTo0to1(v[p]));
@@ -158,17 +162,18 @@ void DoedelProcessor::setCurrentProgram(int i)
 }
 void DoedelProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
-    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); midiLearn.save(st, *this);
+    auto st = apvts.copyState(); st.setProperty("uiScale", uiScale, nullptr); st.setProperty("program", program.load(), nullptr); st.setProperty("user", userName(), nullptr); st.setProperty("knobs", juce::jmax(0, knobs.load()), nullptr); midiLearn.save(st, *this);
     for (auto c = st.getChildWithName("OTHER"); c.isValid(); c = st.getChildWithName("OTHER")) st.removeChild(c, nullptr);
-    juce::ValueTree o("OTHER"); const int k = 1 - whole(INST); for (int p = 0; p < NPARAM; p++) if (ofThePipe(p) || p == KIND || p == ROOT) o.setProperty(DEF[p].id, other[k][p].load(), nullptr); o.setProperty("program", otherProgram, nullptr); o.setProperty("user", otherUser, nullptr); st.appendChild(o, nullptr);      /* the pipe that is not on the panel */
+    juce::ValueTree o("OTHER"); const int k = knobs.load() == GERMAN ? SCOTTISH : GERMAN; for (int p = 0; p < NPARAM; p++) if (ofThePipe(p) || ofTheKey(p)) o.setProperty(DEF[p].id, other[k][p].load(), nullptr); const juce::ScopedLock l(nameLock); o.setProperty("program", otherProgram, nullptr); o.setProperty("user", otherUser, nullptr); st.appendChild(o, nullptr);      /* the pipe that is not on the panel */
     if (auto x = st.createXml()) copyXmlToBinary(*x, dest);
 }
 void DoedelProcessor::setStateInformation(const void *data, int size)
 {
     if (auto x = getXmlFromBinary(data, size)) if (x->hasTagName(apvts.state.getType())) { auto t = juce::ValueTree::fromXml(*x); uiScale = (double)t.getProperty("uiScale", 0.0); program = juce::jlimit(0, getNumPrograms() - 1, (int)t.getProperty("program", 0)); setUserName(t.getProperty("user", "").toString()); midiLearn.load(t, *this);
         const auto o = t.getChildWithName("OTHER"); if (o.isValid()) t.removeChild(o, nullptr);
-        changing = true; apvts.replaceState(t); const int k = 1 - whole(INST); for (int p = 0; p < NPARAM; p++) if (ofThePipe(p) || p == KIND || p == ROOT) { const float def = k == GERMAN ? DEF[p].german : DEF[p].def; float v = o.isValid() ? (float)o.getProperty(DEF[p].id, def) : def; if (!std::isfinite(v)) v = def; other[k][p] = juce::jlimit(DEF[p].lo, DEF[p].hi, v); }
-        otherProgram = juce::jlimit(0, getNumPrograms() - 1, (int)o.getProperty("program", 1 - whole(INST))); otherUser = o.getProperty("user", "").toString(); changing = false; }
+        const int now = juce::jlimit(0, NPIPES - 1, (int)t.getProperty("knobs", 0)), k = 1 - now; knobs = -1; for (int p = 0; p < NPARAM; p++) if (ofThePipe(p) || ofTheKey(p)) { const float def = k == GERMAN ? DEF[p].german : DEF[p].def; float v = o.isValid() ? (float)o.getProperty(DEF[p].id, def) : def; if (!std::isfinite(v)) v = def; other[k][p] = juce::jlimit(DEF[p].lo, DEF[p].hi, v); }
+        apvts.replaceState(t); for (int p = 0; p < NPARAM; p++) if (ofThePipe(p) || ofTheKey(p)) other[now][p] = value(p);
+        knobs = now; const juce::ScopedLock l(nameLock); otherProgram = juce::jlimit(0, getNumPrograms() - 1, (int)o.getProperty("program", k == GERMAN ? 1 : 0)); otherUser = o.getProperty("user", "").toString(); }
 }
 juce::AudioProcessorEditor *DoedelProcessor::createEditor() { return new DoedelEditor(*this); }
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new DoedelProcessor(); }

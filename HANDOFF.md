@@ -8,7 +8,7 @@
 - One plugin with both pipes. SCOTTISH = the normal, higher one. GERMAN = a baritone / bass, an octave below the real one. Both sounds are accepted and must stay: `GER` in `tools/demo2.py`, `NEW` in `tools/demo3.py` = the start values in `src/PluginProcessor.h` (`DEF`).
 - Scottish: root B flat (70), three drones (root -24, -12, -12). German: root A (57), two drones a fifth apart (root -24, -17). Pure intervals with 7/8 and 7/4; EQUAL is a choice.
 - The owner's photos and recordings were yardsticks only, never put them here. Not shrill: 2.5 to 4 kHz is held down on purpose (WARM).
-- Each pipe keeps its own knobs, scale, root and sound name (`DoedelProcessor::take`). With SPLIT both share scale and root, and the names only say whose knobs are on the panel.
+- Each pipe keeps its own knobs, scale, root and sound name (`take`, `swap`; `settle` when the host moves PIPE). With SPLIT both share scale and root, and the names only say whose knobs are on the panel.
 
 ## Code
 - `dsp/pipes.h`: `Bag` one pressure for all reeds (`pc` = the chanter's own, quick, so a key speaks at once), `Reed` a drone, `Chanter` the melody pipe, `Bank` the overtones in blocks of 16, `Pipes::play` with GRACE (ornaments from how long the last tone stood and where the line goes). JUICE draws from its own dice, so 0 is bare fingers. Early reflections above .4 on the chanter make single tones 5 dB louder.

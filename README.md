@@ -1,7 +1,7 @@
 # DÖDEL
 
 A bagpipe, twice: a bright Scottish one with three drones and a German medieval one, an octave lower, with a bass and a fifth.
-VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux. No samples: four reeds and one bag, calculated while you play.
+VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux. No samples: the reeds and the bag are calculated while you play.
 
 ![the panel](docs/panel.png)
 

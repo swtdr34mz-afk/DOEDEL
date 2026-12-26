@@ -24,8 +24,13 @@ def grade(z): sm=cv2.resize(np.minimum(np.maximum(z-.60,0),4.),(W//(4*K),H//(4*K
 save=lambda im,n,q=90:Image.fromarray((np.clip(im,0,1)*255+.5).astype('u1')).save(OUT+'/'+n,quality=q,subsampling=0)
 WORDS=(('OFF',610,TY,20),('LIGHT',686,TY,20),('MEDIUM',785,TY,20),('HEAVY',887,TY,20), ('OFF',1093,TY,20),('LIGHT',1169,TY,20),('WARM',1259,TY,20),('DARK',1346,TY,20), ('SCOTTISH',792,HEAD,20),('GERMAN',898,HEAD,20), ('0',1030,HEAD,19),('\u22121',1070,HEAD,19),('\u22122',1114,HEAD,19)); HX1,HX2=332,368
 DRONES=((437.2,131.9),(465.2,203.3),(443.7,275.3)),((568.4,154.0),(565.5,257.3),(565.5,257.3))      # their stones, measured in the pictures
+HOLES=((652.0,368.3),(743.7,368.0),(834.9,367.7),(926.8,368.2),(1018.3,368.1),(1110.1,367.6),(1202.5,368.0))
 def picture(ger):
     FOIL=np.array([.86,.60,.29] if ger else [.80,.76,.67],'f4'); z,l=load('c' if ger else 'a'),load('d' if ger else 'b'); more=np.maximum(l-z,0); more[more.max(-1)<.0015]=0; del l
+    # a hole is deep: the light stands in its middle and sinks towards the wall, and it falls on the wood around it
+    for (hx,hy),hr in zip(HOLES,(.095,.100,.108,.112,.118,.128,.138)):
+        R=hr*(1.12 if ger else 1.)*103; q=slice(int((hy-60)*K),int((hy+60)*K)),slice(int((hx-60)*K),int((hx+60)*K)); r=np.hypot((xx[q]+.5)/K-hx,(yy[q]+.5)/K-hy-.05*R); inside=np.clip((1.14*R-r)/2.,0,1); out=np.clip((r-R)/1.5,0,1)*np.exp(-np.maximum(r-R,0)/7.)
+        prof=.16+1.75*np.exp(-(r/(.60*R))**2); more[q]=more[q]*(1+(prof-1)*inside)[...,None]+(np.exp(-(r/(.42*R))**2)*inside)[...,None]*np.array([1.2,.62,.17],'f4')+out[...,None]*(LIT*.05+z[q]*LIT*2.6)
     def inlay(z,m,col,gain=1.5,floor=.46):
         lum=G(z.max(-1),14*K); L=(floor+.9*lum/(lum+.22))[...,None]; edge=np.clip(sh(m,-1.0*K,-.8*K)-m,0,1)[...,None]; z=z*(1-.6*edge); return (z*(1-m[...,None])+m[...,None]*col*(1+.10*fib[...,None])*L*gain).astype('f4')
     # ---- foil, stamped into the leather
@@ -41,17 +46,18 @@ def picture(ger):
     else: gr=Q.field((130*k,W*S),5*k,1.6*k,5,4)[...,None]; base=np.array([.205,.080,.024])*(1+.13*gr).astype('f4')
     s0=nd.shift(nd.gaussian_filter(am,3.*K),(4*K,3*K),order=1); z=z*(1-.75*s0*(1-am))[...,None]; body=np.stack([full(base[...,i]*(.16+2.3*dif**1.5)*A) for i in range(3)],-1)+full(sp*A)[...,None]*np.array([1.,.93,.82],'f4')*(.28 if ger else .10); z=z*(1-am[...,None])+body
     E=np.exp(-((nd.distance_transform_edt(A<.5)/k-2.2)/.75)**2)*(A<.5); z=inlay(z,full(E),FOIL,1.7,.6)
-    # ---- engraved into the silver, burnt into the wood: which drone
-    b=new(); s1=19 if ger else 16
+    # ---- engraved into the silver, gold in the wood: which drone
+    b=new(); s1=19.5 if ger else 16
     for t,x,y in (('BASS',508,169),('FIFTH',508,269)) if ger else (('BASS',505,143),('TENOR',560,214),('TENOR',530,286)): put(b,x,y,t,s1,.8)
-    m=down(b)[...,None]; z=z*(1-.93*m)+m*np.array([.006,.004,.003],'f4'); z=z+np.clip(sh(m[...,0],1.*K,.7*K)-m[...,0],0,1)[...,None]*z*.8
+    if ger: z=z*(1-.62*G(down(b),2.2*K))[...,None]; z=inlay(z,down(b)*worn,FOIL,1.55,.55)
+    m=down(b)[...,None]*(0 if ger else 1); z=z*(1-.93*m)+m*np.array([.006,.004,.003],'f4'); z=z+np.clip(sh(m[...,0],1.*K,.7*K)-m[...,0],0,1)[...,None]*z*.8
     still=grade(z)
     # ---- everything alight: the stones and the holes of the other render, the words from inside
     l=z*(1-.9*words[...,None])+more+(1.35*words+.30*G(words,3*K)+.40*G(words,8*K))[...,None]*LIT+.30*words[...,None]*WHITE; return still,grade(l)
 for ger,n in ((0,'panel'),(1,'german')): a,b=picture(ger); save(a,n+'.jpg'); save(b,'lit.jpg' if not ger else 'german-lit.jpg')
 # ---- where things are
 def axis(px,py,big): h=AZ+.05; R=.70 if big else .335; x,y=U(px,py,h); return P(x,y,h+.96*(.52*R+.20))
-AX=[axis(KX[i%6],KY[i//6],False) for i in range(12)]+[axis(*BIG,True)]; mid=[P(*U(KX[i%6],KY[i//6],AZ+.05),AZ+.09) for i in range(12)]+[P(*U(*BIG,AZ+.05),AZ+.09)]; f=lambda v:', '.join('%.1ff'%q for q in v); xs=lambda v:f(a for a,b in v); ys=lambda v:f(b for a,b in v); TONES,NOTES=[on(i,1.035,BZ+.04) for i in range(12)],[on(i,.815) for i in range(12)]; HOLES=((652.0,368.3),(743.7,368.0),(834.9,367.7),(926.8,368.2),(1018.3,368.1),(1110.1,367.6),(1202.5,368.0))
+AX=[axis(KX[i%6],KY[i//6],False) for i in range(12)]+[axis(*BIG,True)]; mid=[P(*U(KX[i%6],KY[i//6],AZ+.05),AZ+.09) for i in range(12)]+[P(*U(*BIG,AZ+.05),AZ+.09)]; f=lambda v:', '.join('%.1ff'%q for q in v); xs=lambda v:f(a for a,b in v); ys=lambda v:f(b for a,b in v); TONES,NOTES=[on(i,1.035,BZ+.04) for i in range(12)],[on(i,.815) for i in range(12)]; 
 open(H_+'/../../src/Keys.h','w').write(f'''/* made by tools/design/assets.py: where things are on the panel */
 #pragma once
 static constexpr float KNOB_X[6] = {{ {f(KX)} }}, KNOB_Y[2] = {{ {f(KY)} }}, BIG_X = {BIG[0]:.1f}f, BIG_Y = {BIG[1]:.1f}f, RING_X[13] = {{ {xs(mid)} }}, RING_Y[13] = {{ {ys(mid)} }}, AXIS_X[13] = {{ {xs(AX)} }}, AXIS_Y[13] = {{ {ys(AX)} }},

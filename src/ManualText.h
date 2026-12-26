@@ -15,7 +15,7 @@ static const swtd::ManLine kManual[] = {
     { 'H', "Two pipes", "" },
     { 'R', "SCOTTISH GERMAN", "Each pipe keeps its own knobs, scale and root. Switch back and everything is where you left it." },
     { 'R', "SPLIT", "Both at once: the German below middle C, the Scot from middle C up. They share the scale and the root. SCOTTISH and GERMAN then say whose knobs you turn." },
-    { 'R', "OCT", "0, -1 or -2: everything sounds that many octaves lower." },
+    { 'R', "OCT", "0, -1 or -2: the tune sounds that many octaves lower. The drones go down with it as far as there is something to hear." },
     { 'H', "The drones", "" },
     { 'R', "The stones", "Click a drone and it stops, click again and it comes back. DRONES sets how loud they all are, BEAT how far apart they are tuned." },
     { 'R', "HOLD", "The drones go on without you. Switch it off, or stop your DAW, and they end." },
