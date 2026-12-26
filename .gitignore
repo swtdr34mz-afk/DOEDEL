@@ -3,3 +3,4 @@ own/
 ref/
 build*/
 *.wav
+/tools/design/__pycache__/
