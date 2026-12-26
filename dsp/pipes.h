@@ -127,16 +127,16 @@ struct Pipes {
     int steps(int a, int b) const { int n = 0; for (int k = a + 1; k <= b; ++k) n += in(k); return n; }
     float late = 0, sag = 0;      /* SAG 0..1 */
     void play(int st) {
-        auto add = [&](int k, float t) { if (seqN < 7) seq[seqN++] = {k, t * (1 + .16f * dice.bi())}; }; const bool fresh = ch.amp < .02f || !ch.gate, same = st == now && !fresh; const float g = s.grace, u = .5f + .5f * dice.bi(), o = 12 * std::floor(st / 12.f); const bool lng = since > .40f, mid = since > .19f; const int p = now; seqN = seqAt = 0; seqT = 0;
+        auto add = [&](int k, float t) { if (seqN < 7) seq[seqN++] = {k, t * (1 + .16f * dice.bi())}; }; const bool fresh = ch.amp < .02f || !ch.gate, same = st == now && !fresh; const float g = s.grace, u = .5f + .5f * dice.bi(), o = 12 * std::floor(st / 12.f); const bool lng = since > (s.kind == SCOTTISH ? .48f : .40f), mid = since > .19f; const float often = lng ? g / .55f : std::max(0.f, g - .34f) * 1.05f;      /* long tones are always led into; in a quick run he only now and then has the time */ const int p = now; seqN = seqAt = 0; seqT = 0;
         if (s.kind == SCOTTISH) {
             if (fresh) {} else if (same) add(below(st), lng ? .070f : .036f);      /* the same tone again: a low cut, always, or nobody would hear it */
-            else if (mid && u < g / .55f) { const float len = lng ? 1.f : .62f; const int up = st > p ? steps(p, st) : 0;
+            else if (mid && u < often) { const float len = lng ? 1.f : .62f; const int up = st > p ? steps(p, st) : 0;
                 if (g > .72f && dice.bi() > 1.6f - 1.8f * g) add((int)o + 10 > st ? (int)o + 10 : above(st), .034f);
                 if (up > 1) { if (up > 2 && lng) add(below(st, 2), .062f); add(below(st), .062f * len); } else if (st < p) add(below(st), .066f * len); else add(below(st, 2), .060f * len); }
             add(st, 9); if (lng && !fresh && g > .72f && dice.bi() > 1.7f - 1.7f * g) { seq[seqN - 1].t = .055f; add(above(st), .036f); add(st, 9); } }
         else {
-            if (fresh) {} else if (same) add((int)o + (st - (int)o >= 5 ? -2 : -2), .045f);      /* a cut to the lowest tone */
-            else if (mid && u < g * (lng ? 1.7f : .75f)) { if (st - (int)o <= 2 || st < p - 4) { int a = (int)o + 7, b = (int)o + 10; if (!in(a)) a = below(a); if (!in(b)) b = below(b); if (a > st) add(a, .040f); if (b > a && b > st) add(b, .036f); } else add(above((int)o + 11), .040f); }
+            if (fresh) {} else if (same) add((int)o - 2, .045f);      /* a cut to the lowest tone */
+            else if (mid && u < often) { if (st - (int)o <= 2 || st < p - 4) { int a = (int)o + 7, b = (int)o + 10; if (!in(a)) a = below(a); if (!in(b)) b = below(b); if (a > st) add(a, .040f); if (b > a && b > st) add(b, .036f); } else add(above((int)o + 11), .040f); }
             add(st, 9); if (lng && !fresh && g > .72f && dice.bi() > 1.7f - 1.7f * g) { seq[seqN - 1].t = .060f; add(above(st), .045f); add(st, 9); } }
         now = st; since = 0; ch.gate = true; if (fresh) begin(); else bag.want = std::max(1.f, bag.want);
         if (sag > 0) { const float v = .65f + .35f * dice.bi(); seqT = sag * .060f * v; bag.drop += sag * .30f * (.75f + .35f * dice.bi()) * std::min(1.f, bag.p); }
