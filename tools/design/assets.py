@@ -22,7 +22,7 @@ LIT=np.array([1.,.215,.013],'f4')*1.25; WHITE=np.array([1.,.62,.18],'f4'); aces=
 ux,uy=(xx+.5)/W-.5,(yy+.5)/H-.5; vig=1-.36*Q.st(.42,.95,np.sqrt(ux**2*1.1+uy**2*1.05)*1.35)[...,None]
 def grade(z): sm=cv2.resize(np.minimum(np.maximum(z-.60,0),4.),(W//(4*K),H//(4*K)),interpolation=cv2.INTER_AREA); bl=sum(w*cv2.GaussianBlur(sm,(0,0),q) for q,w in ((2.5,.13),(8,.09),(26,.05))); return aces(1.08*np.maximum((z+cv2.resize(bl.astype('f4'),(W,H),interpolation=cv2.INTER_CUBIC))*vig,0)**1.05)+grain
 save=lambda im,n,q=90:Image.fromarray((np.clip(im,0,1)*255+.5).astype('u1')).save(OUT+'/'+n,quality=q,subsampling=0)
-WORDS=(('OFF',610,TY,20),('LIGHT',686,TY,20),('MEDIUM',785,TY,20),('HEAVY',887,TY,20), ('OFF',1093,TY,20),('LIGHT',1169,TY,20),('WARM',1259,TY,20),('DARK',1346,TY,20), ('SCOTTISH',792,HEAD,20),('GERMAN',898,HEAD,20), ('0',1030,HEAD,19),('\u22121',1070,HEAD,19),('\u22122',1114,HEAD,19)); HX1,HX2=332,368
+WORDS=(('OFF',610,TY,20),('LIGHT',686,TY,20),('MEDIUM',785,TY,20),('HEAVY',887,TY,20), ('OFF',1093,TY,20),('LIGHT',1169,TY,20),('WARM',1259,TY,20),('DARK',1346,TY,20), ('SCOTTISH',792,HEAD,20),('GERMAN',898,HEAD,20), ('0',1030,HEAD,19),('\u22121',1070,HEAD,19),('\u22122',1114,HEAD,19)); GWORDS=WORDS[:-3]+(('+1',1030,HEAD,19),('0',1070,HEAD,19),('\u22121',1114,HEAD,19)); HX1,HX2=332,368
 DRONES=((437.2,131.9),(465.2,203.3),(443.7,275.3)),((568.4,154.0),(565.5,257.3),(565.5,257.3))      # their stones, measured in the pictures
 HOLES=((652.0,368.3),(743.7,368.0),(834.9,367.7),(926.8,368.2),(1018.3,368.1),(1110.1,367.6),(1202.5,368.0))
 def picture(ger):
@@ -38,7 +38,7 @@ def picture(ger):
     for x,t in zip(SW,('SCALE','BLACK KEYS','MPE')): put(g,x+15,TY,t,18.5,.5,'l')
     for x,t in zip(DSW,('HOLD','SPLIT')): put(g,x+15,DY,t,18.5,.5,'l')
     for i,t in enumerate(('REED','WOOD','WARM','JUICE','GRACE','LIFE','BEAT','VIBRATO','BAG','ROOM','SIZE','VOLUME')): put(g,KX[i%6],KY[i//6]-98,t,21,1.3)
-    put(g,BIG[0],DY,'DRONES',25,2.2); put(g,990,HEAD,'OCT',19,1.); put(g,540,TY,'SAG',24,1.6); put(g,1016,TY,'TAPE',24,1.6); wd=new(); [put(wd,x,y,t,s,1.) for t,x,y,s in WORDS]; words=down(wd); worn=np.clip(1.0-.55*np.clip(wear-1.15,0,1)+.06*fib,0,1); z=inlay(z,np.maximum(down(g),words)*worn,FOIL)
+    put(g,BIG[0],DY,'DRONES',25,2.2); put(g,990,HEAD,'OCT',19,1.); put(g,540,TY,'SAG',24,1.6); put(g,1016,TY,'TAPE',24,1.6); wd=new(); [put(wd,x,y,t,s,1.) for t,x,y,s in (GWORDS if ger else WORDS)]; words=down(wd); worn=np.clip(1.0-.55*np.clip(wear-1.15,0,1)+.06*fib,0,1); z=inlay(z,np.maximum(down(g),words)*worn,FOIL)
     # ---- the name: a bag blown up tight. A ridge of light above, shade below, a stitched edge
     n=Image.new('L',(W*S,130*k),0); put(n,552,HEAD+4,'DÖDEL',47,1.5,f=NAME); A=np.asarray(n).astype('f4')/255; d_=nd.distance_transform_edt(A>.5)/k; hgt=np.sqrt(np.clip(1-(1-np.clip(d_/6.5,0,1))**2,0,1)); hgt=nd.gaussian_filter(hgt,.7*k); gy,gx=np.gradient(hgt*6.5,1/k); nz=1/np.sqrt(1+gx**2+gy**2); lx,ly,lz=-.50,-.62,.60; dif=np.clip((-gx*lx-gy*ly+lz)*nz,0,1); hx_,hy_,hz=lx,ly,lz+1; q=math.sqrt(hx_**2+hy_**2+hz**2); sp=np.clip((-gx*hx_-gy*hy_+hz)*nz/q,0,1)**60
     full=lambda a:np.pad(cv2.resize(a.astype('f4'),(W,130*K),interpolation=cv2.INTER_AREA),((0,H-130*K),(0,0))); am=full(A)

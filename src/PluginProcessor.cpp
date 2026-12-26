@@ -11,7 +11,7 @@ juce::String ddp::shownAs(int p, float v)
     if (p == INST) return pipeName(juce::roundToInt(v));
     if (p == SAG) { const char *n[] = { "OFF", "LIGHT", "MEDIUM", "HEAVY" }; return n[juce::jlimit(0, 3, juce::roundToInt(v))]; }
     if (p == TAPE) { const char *n[] = { "OFF", "LIGHT", "WARM", "DARK" }; return n[juce::jlimit(0, 3, juce::roundToInt(v))]; }
-    if (p == OCT) { const char *n[] = { "0", "-1", "-2" }; return n[juce::jlimit(0, 2, juce::roundToInt(v))]; }
+    if (p == OCT) { const char *n[] = { "0", "-1", "-2", "+1" }; return n[juce::jlimit(0, 3, juce::roundToInt(v))]; }
     if (p == TUNE) return v > .5f ? "EQUAL" : "PURE";
     if (isSwitch(p)) return v > .5f ? "ON" : "OFF";
     if (p == KIND) return scales::SCALES[juce::jlimit(0, scales::NSCALES - 1, juce::roundToInt(v))].name;
@@ -55,8 +55,8 @@ void DoedelProcessor::controls(bool atOnce)
     const float sag = value(SAG) / 3.f;
     for (int k = 0; k < NPIPES; k++) {
         auto &q = pipe[k]; auto &s = q.s; bool moved = retune; const bool now = atOnce || q.asleep(); auto g = [&](float &a, float b) { if (a == b) return; moved = true; a = now || std::abs(b - a) < 2e-4f ? b : a + (b - a) * .16f; }; auto h = [&](auto &a, auto b) { if (a != b) { a = b; moved = true; } };
-        const float bag = of(k, BAG); g(s.drones, of(k, DRONES)); g(s.reed, of(k, REED)); g(s.wood, of(k, WOOD)); g(s.warm, of(k, WARM)); g(s.life, of(k, LIFE)); g(s.beat, 2 * of(k, BEAT)); g(s.size, of(k, SIZE)); h(s.root, rootKey(k, keyOf(k, ROOT))); h(s.oct, juce::roundToInt(of(k, OCT))); h(s.pureOn, value(TUNE) < .5f); h(s.semis, tuning.connected() ? tuning.semis : (const float *)nullptr);
-        s.room += (of(k, ROOM) - s.room) * (now ? 1.f : .16f); s.juice = of(k, JUICE); s.grace = of(k, GRACE); s.vib = of(k, VIB) * (.95f / .55f); s.bag = 2 * bag; s.up = .24f * std::exp2(2.4f * (bag - .5f)) * (1 + .8f * sag); q.bag.quick = .028f * (1 + 2.f * sag); q.sag = sag;
+        const float bag = of(k, BAG); g(s.drones, of(k, DRONES)); g(s.reed, of(k, REED)); g(s.wood, of(k, WOOD)); g(s.warm, of(k, WARM)); g(s.life, of(k, LIFE)); g(s.beat, 2 * of(k, BEAT)); g(s.size, of(k, SIZE)); h(s.root, rootKey(k, keyOf(k, ROOT))); h(s.oct, octaveOf(k, juce::roundToInt(of(k, OCT)))); h(s.pureOn, value(TUNE) < .5f); h(s.semis, tuning.connected() ? tuning.semis : (const float *)nullptr);
+        s.room += (of(k, ROOM) - s.room) * (now ? 1.f : .16f); s.juice = of(k, JUICE); s.grace = of(k, GRACE); s.vib = of(k, VIB) * (.95f / .55f); s.soft = bag; s.rough = k == SCOTTISH ? s.life : 0.f; s.bag = 2 * bag; s.up = .24f * std::exp2(2.4f * (bag - .5f)) * (1 + .8f * sag); q.bag.quick = .028f * (1 + 2.f * sag); q.sag = sag;
         for (int i = 0; i < 3; i++) s.on[i] = of(k, D1 + i) > .5f;
         q.mask = scales::mask(juce::jlimit(0, scales::NSCALES - 1, keyOf(k, KIND))); s.volume = .32f;
         const int c = hand[k].ch; const bool own = value(MPE) > .5f && c > 1; q.ch.bend = bendAll + (own ? bend[c] : 0.f); q.ch.push += (juce::jmax(pressAll, own ? press[c] : 0.f) - q.ch.push) * .16f; q.ch.wheel += (wheel - q.ch.wheel) * .16f;
@@ -70,11 +70,11 @@ void DoedelProcessor::choose()
 }
 void DoedelProcessor::silence() { for (auto &q : pipe) q.bagOff(); for (auto &h : hand) h = {}; for (auto &t : tone) t.on = false; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false); }
 /* The end of a phrase. A piper cannot lift all his fingers and have silence: the last tone rings on for a moment, so small gaps between the keys are none; then the chanter
- * stops, then the bag. HOLD: the drones go on until HOLD is off or the DAW stops (`halted`: not every DAW sends "all notes off" then). */
+ * sinks and breaks off, then the drones (BAG: how long that takes). HOLD: the drones go on until HOLD is off or the DAW stops (`halted`: not every DAW sends "all notes off" then). */
 void DoedelProcessor::phrase(int samples)
 {
     const float sr = (float)getSampleRate(); const bool holds = value(HOLD) > .5f && !halted;
-    for (int k = 0; k < NPIPES; k++) { auto &h = hand[k]; auto &q = pipe[k]; if (h.n > 0) { h.left = (int)(.30f * sr); continue; } if (h.left > 0) h.left -= samples; if (q.ch.gate && h.left < (int)(.22f * sr)) q.chanterOff(); if (h.left <= 0 && !holds && q.bag.want > 0) q.bagOff(); }
+    for (int k = 0; k < NPIPES; k++) { auto &h = hand[k]; auto &q = pipe[k]; if (h.n > 0) { h.left = (int)(.30f * sr); continue; } if (h.left > 0) h.left -= samples; if (q.ch.gate && !q.ch.moans && h.left < (int)(.22f * sr)) { if (holds) q.chanterOff(); else q.moan(); } if (h.left <= 0 && !holds && q.bag.want > 0) q.bagOff(false); }
 }
 /* one line for each pipe: the last key wins, letting it go returns to the one still held */
 void DoedelProcessor::Hand::press(Down d) { lift(d.note); if (n == 32) { for (int i = 1; i < 32; i++) held[i - 1] = held[i]; n--; } held[n++] = d; solo = d.note; ch = d.ch; }

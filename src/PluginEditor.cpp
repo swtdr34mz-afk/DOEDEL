@@ -143,7 +143,8 @@ void Bead::mouseDown(const juce::MouseEvent &e)
 Word::Word(Panel &p, int i, int pr, int v) : index(i), param(pr), value(v), panel(p)
 {
     static const int w[13] = { 60, 82, 106, 88, 60, 82, 80, 76, 114, 98, 38, 40, 44 }; setBounds(juce::Rectangle<int>(w[i], 44).withCentre({ (int)WORD_X[i], (int)WORD_Y[i] })); setMouseCursor(juce::MouseCursor::PointingHandCursor); setTitle(juce::String(DEF[pr].name) + " " + shownAs(pr, (float)v)); }
-bool Word::on() const { return panel.proc.whole(param) == value; }
+int Word::says() const { return param == OCT ? octaveWord(panel.proc.whole(INST), value) : value; }
+bool Word::on() const { const int v = panel.proc.whole(param); if (param != OCT) return v == value; const int k = panel.proc.whole(INST); return octaveOf(k, v) == octaveOf(k, says()); }
 void Word::step(float dt) { if (lamp.towards(on() ? 1.0f : 0.0f, dt, 16, 9)) repaint(); }
 void Word::paint(juce::Graphics &g)
 {
@@ -151,7 +152,7 @@ void Word::paint(juce::Graphics &g)
     if (isMouseOver() && !on()) { g.setColour(AMBER.withAlpha(.55f)); g.fillRoundedRectangle(getLocalBounds().toFloat().withSizeKeepingCentre((float)getWidth() - 26, 1.6f).translated(0, 14), .8f); }
     if (panel.proc.midiLearn.isLearning(panel.proc.param(param)->getParameterIndex())) { g.setColour(HOT); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(4), 6, 2); }
 }
-void Word::mouseDown(const juce::MouseEvent &e) { if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, panel.proc.param(param)); return; } if (param == INST) { swtd::gestureTouch(this, panel.proc.param(INST)); panel.proc.take(value); panel.say(pipeName(value)); } else panel.choose(param, value); if (param == SAG) winsize::keep("sag", value); }
+void Word::mouseDown(const juce::MouseEvent &e) { if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, panel.proc.param(param)); return; } if (param == INST) { swtd::gestureTouch(this, panel.proc.param(INST)); panel.proc.take(value); panel.say(pipeName(value)); } else panel.choose(param, says()); if (param == SAG) winsize::keep("sag", value); }
 
 /* ---- the pipes and the brooch */
 void Bagpipe::fit()

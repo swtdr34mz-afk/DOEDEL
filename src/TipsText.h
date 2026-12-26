@@ -4,7 +4,7 @@
 
 static const swtd::TipText kTips[] = {
     { "PIPE", u8"SCOTTISH is the bright one with three drones, GERMAN a medieval bass bagpipe an octave lower with two. Each keeps its own knobs, scale and root." },
-    { "OCT", u8"The pipe one or two octaves lower. The drones go down with it as far as there is something to hear." },
+    { "OCT", u8"The pipe in another octave. The Scot goes down one or two. The German is a bass already: he goes one down, or one up to where a real medieval pipe sings. The drones go along as far as there is something to hear." },
     { "THE BROOCH", u8"The scale. Click the middle to pick one and to choose the tuning, click a tone to make it the root. The drones follow the root." },
     { "A DRONE", u8"Click a drone to stop it or let it sing. It lights up while it sounds." },
     { "DRONES", u8"How loud the drones are against the tune. 0: none at all." },
@@ -19,11 +19,11 @@ static const swtd::TipText kTips[] = {
     { "WOOD", u8"How much the thick wall of the pipe speaks." },
     { "WARM", u8"Takes away what hurts. A real pipe is loudest right where the ear is most sensitive. This one does not have to be." },
     { "JUICE", u8"How fat the step from one tone to the next is. 0: bare fingers. Up: the tone starts dark and thick, slides in from below and melts into the last one." },
-    { "GRACE", u8"The little notes between the notes. A bagpipe cannot pause, so pipers separate tones with them. You play normally, it adds them. 0: only when you repeat a tone." },
-    { "LIFE", u8"How much the piper is a human being. Never twice the same." },
+    { "GRACE", u8"The little notes between the notes. A bagpipe cannot pause, so pipers separate tones with them. You play normally, it adds them. 0: only when you repeat a tone. Above the middle come the real figures: birls, throws, grips, doublings." },
+    { "LIFE", u8"How much the piper is a human being. Never twice the same. On the Scot also how much the reed rattles." },
     { "BEAT", u8"How far apart the drones are tuned. 0: they stand still. Up: they swell and sink against each other." },
     { "VIBRATO", u8"How deep a long tone starts to sway. The mod wheel adds more on any tone." },
-    { "BAG", u8"The bag under the arm. Down: small and firm, the drones stand at once. Up: big and soft, they need time to come up and the pressure sways." },
+    { "BAG", u8"The bag under the arm. Down: small and firm, it starts and stops at once. Up: big and soft, it wails when you begin, and when you let go it sinks and moans for a long time." },
     { "ROOM", u8"How much of the room you hear." },
     { "SIZE", u8"From a small room to a valley." },
     { "VOLUME", u8"What goes out. It is not part of a sound." },

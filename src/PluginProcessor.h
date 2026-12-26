@@ -25,12 +25,15 @@ struct Def { const char *id, *name; float lo, hi, def, german; const char *unit;
 inline const Def DEF[NPARAM] = {
     { "inst", "PIPE", 0, NPIPES - 1, SCOTTISH, GERMAN, "" }, { "drones", "DRONES", 0, 1, .60f, .60f, "" }, { "reed", "REED", 0, 1, .46f, .50f, "" }, { "wood", "WOOD", 0, 1, .70f, .55f, "" }, { "warm", "WARM", 0, 1, .80f, .35f, "" },
     { "juice", "JUICE", 0, 1, .95f, 0, "" }, { "grace", "GRACE", 0, 1, .60f, .60f, "" }, { "life", "LIFE", 0, 1, .55f, .65f, "" }, { "beat", "BEAT", 0, 1, .40f, .50f, "" }, { "vib", "VIBRATO", 0, 1, .55f, 0, "" }, { "bag", "BAG", 0, 1, .50f, .50f, "" },
-    { "room", "ROOM", 0, 1, .40f, .36f, "" }, { "size", "SIZE", 0, 1, .52f, .46f, "" }, { "oct", "OCT", 0, 2, 0, 0, "" }, { "d1", "BASS DRONE", 0, 1, 1, 1, "" }, { "d2", "DRONE 2", 0, 1, 1, 1, "" }, { "d3", "DRONE 3", 0, 1, 1, 1, "" },
+    { "room", "ROOM", 0, 1, .40f, .36f, "" }, { "size", "SIZE", 0, 1, .52f, .46f, "" }, { "oct", "OCT", 0, 3, 0, 0, "" }, { "d1", "BASS DRONE", 0, 1, 1, 1, "" }, { "d2", "DRONE 2", 0, 1, 1, 1, "" }, { "d3", "DRONE 3", 0, 1, 1, 1, "" },
     { "tape", "TAPE", 0, 3, 0, 0, "" }, { "vol", "VOLUME", -30, 12, 0, 0, "dB" }, { "hold", "HOLD", 0, 1, 0, 0, "" }, { "split", "SPLIT", 0, 1, 0, 0, "" }, { "sag", "SAG", 0, 3, 0, 0, "" }, { "mpe", "MPE", 0, 1, 1, 1, "" }, { "scale", "SCALE", 0, 1, 1, 1, "" }, { "black", "BLACK KEYS", 0, 1, 0, 0, "" },
     { "kind", "SCALE KIND", 0, scales::NSCALES - 1, 0, 3, "" }, { "root", "ROOT", 0, 11, 10, 9, "" }, { "tune", "TUNING", 0, 1, PURE, PURE, "" } };
 /* the key of a pipe's root: the Scot around the B flat above middle C, the German an octave lower around A */
 inline int rootKey(int pipe, int root) { const int at = pipe == GERMAN ? 57 : 70; const int d = (((root - at) % 12) + 18) % 12 - 6; return at + d; }
 constexpr int SPLITKEY = 60;      /* SPLIT: middle C and above is the Scot, below it the German */
+/* OCT: octaves down. The German is a bass already: he has no -2 (his tune would lie on his own drones, 48 Hz), but +1, the pitch of a real medieval pipe; the Scot has no +1 */
+inline int octaveOf(int pipe, int v) { static const int O[4] = { 0, 1, 2, -1 }; const int o = O[juce::jlimit(0, 3, v)]; return pipe == GERMAN ? juce::jmin(1, o) : juce::jmax(0, o); }
+inline int octaveWord(int pipe, int i) { static const int V[2][3] = { { 0, 1, 2 }, { 3, 0, 1 } }; return V[pipe == GERMAN][i]; }      /* the three words on the panel, from the left */
 struct Set { int p; float v; };
 struct Preset { const char *name; int pipe; std::vector<Set> set; };      /* what is not named is the pipe's own start value */
 inline const std::vector<Preset> &presets()

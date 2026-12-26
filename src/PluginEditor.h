@@ -57,7 +57,7 @@ public:
     void mouseEnter(const juce::MouseEvent &) override { repaint(); }
     void mouseExit(const juce::MouseEvent &) override { repaint(); }
     void step(float dt);
-    bool on() const; const int index, param, value; Lamp lamp;
+    bool on() const; int says() const; const int index, param, value; Lamp lamp;      /* says: the value it stands for (OCT: the German has other octaves) */
 private:
     Panel &panel;
 };
