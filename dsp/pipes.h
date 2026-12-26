@@ -33,10 +33,11 @@ template <int N> struct Bank { float ar[N]{}, ai[N]{}, dr[N]{}, di[N]{}, pr[N]{}
         for (int i = 0; i < CB; ++i) { float o = 0; for (int k = 0; k < n; ++k) { const float a = pr[k] * rr[k] - pi[k] * ri[k], b = pr[k] * ri[k] + pi[k] * rr[k]; pr[k] = a; pi[k] = b; ar[k] += dr[k]; ai[k] += di[k]; o += ar[k] * a - ai[k] * b; } out[i] = o; } } };
 struct Colour { float re[K], im[K]; };
 /* the bag: the arm presses, the lungs refill. 1 = the pressure he wants */
-struct Bag { float p = 0, want = 0, slow = 0, to = 0, breath = 0, at = 2.5f, len = 1, t = 0, fast = 0, y = 0; Rng r;
+struct Bag { float pc = 0, quick = 0, drop = 0, p = 0, want = 0, slow = 0, to = 0, breath = 0, at = 2.5f, len = 1, t = 0, fast = 0, y = 0; Rng r;
     float un(float a, float b) { return a + (b - a) * (.5f + .5f * r.bi()); }
     float up = .24f;
-    void step(float dt, float life) { p += (want - p) * (1 - std::exp(-dt / (want > p ? up : .085f))); if (r.bi() > 1 - 2 * dt * 1.3f) to = r.bi(); slow += (to - slow) * (1 - std::exp(-dt / .45f)); fast += r.bi() * .9f * std::sqrt(dt) * 6 - fast * dt * 22; y += .02f * (fast - y);
+    void step(float dt, float life) { p += (want - p) * (1 - std::exp(-dt / (want > p ? up : .085f))); { const float d = drop * (1 - std::exp(-dt / .012f)); drop -= d; p = std::max(0.f, p - d); pc -= d; }      /* SAG: the arm gives way, then presses again */
+        if (quick <= 0) pc = p; else { const float w = std::min(1.f, want); pc += (w - pc) * (1 - std::exp(-dt / (w > pc ? quick : .085f))); }      /* played live, the chanter speaks at once; the drones take their time */ if (r.bi() > 1 - 2 * dt * 1.3f) to = r.bi(); slow += (to - slow) * (1 - std::exp(-dt / .45f)); fast += r.bi() * .9f * std::sqrt(dt) * 6 - fast * dt * 22; y += .02f * (fast - y);
         t += dt; if (t > at) { t = 0; len = un(.7f, 1.2f); at = len + un(2.0f, 4.0f); } breath = t < len ? -std::sin(PI * t / len) * std::sin(PI * t / len) : 0; lean = life * (.8f * slow + .9f * breath + .35f * y); }
     float lean = 0; };      /* about -1..1: how far beside its place the pressure is right now */
 struct Reed {   /* one drone */
@@ -84,9 +85,9 @@ struct Chanter {
         const float dt = CB / sr; if (via > -900 && (viaT -= dt) <= 0) { const int st = via; via = -999; go(st, s); }
         x = std::min(1.f, x + dt / xT); y = std::min(1.f, y + dt / yT); puff *= std::exp(-dt / .006f);
         const float J = s.juice, V = s.depth() + 1.5f * wheel + .8f * push; bendNow += (bend - bendNow) * (1 - std::exp(-dt / .004f)); if (std::fabs(bend - bendNow) < 1e-4f) bendNow = bend; if (J > 0 || V > 0) { tNote += dt; shade *= std::exp(-dt / .15f); sigh *= std::exp(-dt / sighT); vph += dt * (4.5f + .5f * b.lean); if (vph >= 1) vph -= 1; const float v = std::max(smooth((tNote - .38f) / .9f), std::min(1.f, 1.5f * std::max(wheel, push))); vin += (v - vin) * (1 - std::exp(-dt / .03f)); for (auto &q : tail) q.step(dt); }
-        const float on = gate ? smooth((b.p - .55f) / .25f) : 0; amp += (on - amp) * (1 - std::exp(-dt / (gate ? .010f : .018f))); const float wake = clampf(1 - b.p, 0, 1);
+        const float on = gate ? smooth((b.pc - .55f) / .25f) : 0; amp += (on - amp) * (1 - std::exp(-dt / (gate ? .010f : .018f))); const float wake = clampf(1 - b.pc, 0, 1);
         bent = J > 0 || V > 0 ? sigh * smooth(x) - V * 7.f * vin * (1 - std::cos(TAU * vph)) : 0;      /* found from below; later the finger beats over the hole beneath, which only ever flattens */
-        hz = hzFrom * std::pow(hzTo / hzFrom, smooth(x)); const float to_ = hz * std::exp2((tune + bent + 100 * bendNow + 2.2f * (b.lean + push) - 130 * wake * wake + 150 * std::max(0.f, b.p - 1)) / 1200) / sr; if (inc <= 0) inc = to_; dinc = (to_ - inc) / CB;
+        hz = hzFrom * std::pow(hzTo / hzFrom, smooth(x)); const float to_ = hz * std::exp2((tune + bent + 100 * bendNow + 2.2f * (b.lean + push) - 130 * wake * wake + 150 * std::max(0.f, b.pc - 1)) / 1200) / sr; if (inc <= 0) inc = to_; dinc = (to_ - inc) / CB;
         const float m = smooth(y), dip = 1 - (.38f - .34f * J) * std::sin(PI * y) * (y < 1), g = amp * dip; const float nyq = std::min(12000.f, .42f * sr);
         /* a tone begins dark and thick, like a mouth that opens: a hill climbs from 480 Hz upward while the top follows */
         if (J > 0 || V > 0) { const float z = J * shade, at = 480 * std::exp2(1.5f * (1 - shade)), pulse = V * vin * std::cos(TAU * vph); for (int k = 0; k < K; ++k) { const float f = hz * (float)(k + 1), a = std::log2(f / at) / .55f; wah[k] = dB(z * (7.f * std::exp(-a * a) + 1.5f - 6.5f * clampf(std::log2(f / 1100), 0, 2.6f)) + .5f * pulse * std::min(3, k)); } under += (.30f * z * amp - under) * (1 - std::exp(-dt / .012f)); }
@@ -124,6 +125,7 @@ struct Pipes {
     bool in(int st) const { return mask >> (((st % 12) + 12) % 12) & 1; }
     int below(int st, int n = 1) const { for (int g = 0; n > 0 && g < 40; ++g) { --st; n -= in(st); } return st; } int above(int st) const { for (int g = 0; g < 13; ++g) if (in(++st)) return st; return st; }
     int steps(int a, int b) const { int n = 0; for (int k = a + 1; k <= b; ++k) n += in(k); return n; }
+    float late = 0, sag = 0;      /* SAG 0..1 */
     void play(int st) {
         auto add = [&](int k, float t) { if (seqN < 7) seq[seqN++] = {k, t * (1 + .16f * dice.bi())}; }; const bool fresh = ch.amp < .02f || !ch.gate, same = st == now && !fresh; const float g = s.grace, u = .5f + .5f * dice.bi(), o = 12 * std::floor(st / 12.f); const bool lng = since > .40f, mid = since > .19f; const int p = now; seqN = seqAt = 0; seqT = 0;
         if (s.kind == SCOTTISH) {
@@ -136,14 +138,18 @@ struct Pipes {
             if (fresh) {} else if (same) add((int)o + (st - (int)o >= 5 ? -2 : -2), .045f);      /* a cut to the lowest tone */
             else if (mid && u < g * (lng ? 1.7f : .75f)) { if (st - (int)o <= 2 || st < p - 4) { int a = (int)o + 7, b = (int)o + 10; if (!in(a)) a = below(a); if (!in(b)) b = below(b); if (a > st) add(a, .040f); if (b > a && b > st) add(b, .036f); } else add(above((int)o + 11), .040f); }
             add(st, 9); if (lng && !fresh && g > .72f && dice.bi() > 1.7f - 1.7f * g) { seq[seqN - 1].t = .060f; add(above(st), .045f); add(st, 9); } }
-        now = st; since = 0; bag.want = 1; ch.gate = true; }
-    void chanterOff() { ch.gate = false; seqN = seqAt = 0; } void bagOff() { chanterOff(); bag.want = 0; }
+        now = st; since = 0; ch.gate = true; if (fresh) begin(); else bag.want = std::max(1.f, bag.want);
+        if (sag > 0) { const float v = .65f + .35f * dice.bi(); seqT = sag * .060f * v; bag.drop += sag * .30f * (.75f + .35f * dice.bi()) * std::min(1.f, bag.p); }
+        if (seqN && seqT <= 0) { ch.finger(seq[0].st, s); seqT = seq[0].t; seqAt = 1; } }
+    /* the bag is struck in. The Scot starts too low and locks, the German too high and sinks into tune; the chanter waits for neither */
+    float strike = 0; void begin() { if (bag.p < .5f) { bag.want = s.kind == GERMAN ? 1.22f : .80f; strike = s.kind == GERMAN ? .55f : .50f; } else if (strike <= 0) bag.want = 1; }
+    void chanterOff() { ch.gate = false; seqN = seqAt = 0; } void bagOff() { chanterOff(); bag.want = 0; strike = 0; }
     bool asleep() const { return hush > (int)(sr * .3f) / CB; }
     void repaint() { if (ch.key > -900) { ch.hzTo = s.hz(ch.key); ch.colour(ch.key, s, ch.to, true); } }      /* a knob was turned under a held tone */
     void step() {
-        const float dt = CB / sr; since += dt; if (seqAt < seqN && (seqT -= dt) <= 0) { ch.finger(seq[seqAt].st, s); seqT = seq[seqAt].t; ++seqAt; }
-        bag.up = s.up; bag.step(dt, s.life * s.bag); for (int i = 0; i < 3; ++i) drone[i].step(sr, bag, s, dg * dB(-24 + 30 * s.drones), s.on[i]); ch.step(sr, bag, s); drone[0].run(b1); drone[1].run(b2); drone[2].run(b3); ch.run(bm);
-        const bool q = bag.want <= 0 && bag.p < 1e-4f && ch.amp < 1e-5f && rev.energy < 1e-9f; hush = q ? hush + 1 : 0; }
+        const float dt = CB / sr; since += dt; if (strike > 0 && (strike -= dt) <= 0 && bag.want > 0) bag.want = 1; if (seqAt < seqN && (seqT -= dt) <= 0) { ch.finger(seq[seqAt].st, s); seqT = seq[seqAt].t; ++seqAt; }
+        bag.up = s.up; bag.step(dt, s.life * s.bag); for (int i = 0; i < 3; ++i) drone[i].step(sr, bag, s, dg * dB(-24 + 30 * s.drones) * std::min(1.f, s.drones * 16), s.on[i]); ch.step(sr, bag, s); drone[0].run(b1); drone[1].run(b2); drone[2].run(b3); ch.run(bm);
+        const bool q = bag.want <= 0 && bag.p < 1e-3f && ch.amp < 1e-4f && rev.energy < 1e-9f; hush = q ? hush + 1 : 0; }
     void mix(float &l, float &r) {
         if (at == 0) step(); const float b = b1[at], t1 = b2[at], t2 = b3[at], m = bm[at] * .72f; at = (at + 1) % CB; l = b * .72f + t1 * .85f + t2 * .45f + m * .72f; r = b * .66f + t1 * .42f + t2 * .85f + m * .74f; float l1, r1, l2, r2, wl, wr;
         near[0].run(b + t1 + t2, l1, r1); near[1].run(m, l2, r2); l += .7f * l1 + .4f * l2; r += .7f * r1 + .4f * r2;

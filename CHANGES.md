@@ -1,3 +1,13 @@
 # Changes
 
 ## Unreleased
+- [major] A bagpipe, twice: a Scottish one with three drones and a German medieval one that is really a bass. No samples, everything is calculated while you play
+- SCOTTISH and GERMAN change the whole panel, and each pipe keeps its own knobs, scale and root
+- SPLIT plays both at once: the German under your left hand, the Scot under your right
+- JUICE makes the step from one tone to the next fat: dark at first, from below, melting into the last one
+- GRACE plays the little notes between the notes for you, so you can play like on any keyboard
+- Every drone can be stopped on its own, HOLD keeps them singing when you let go
+- Eight scales on the white keys or on the five black ones, tuned pure to the drones or equal like a piano
+- BAG for how the arm works, SAG when it gives way at every new tone, TAPE for a warm recording
+- The panel is alive: open finger holes glow, so do the drones and the tones on the brooch
+- MPE, and it follows MTS-ESP tunings

@@ -1,0 +1,13 @@
+{
+  "swtdCard": 1,
+  "plugin": "DOEDEL",
+  "shelf": "INSTR",
+  "kind": "wind",
+  "tile": { "code": "DDL", "name": "DOEDEL", "body": "#14100c", "accent": "#ff8f1c" },
+  "pitch": "mpe",
+  "tip": {
+    "roles": ["lead", "drone"],
+    "genres": ["weird"],
+    "text": "DOEDEL is a bagpipe, twice: a Scottish one and a German bass. Switch SPLIT on and play both, one with each hand."
+  }
+}

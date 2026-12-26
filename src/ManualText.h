@@ -1,0 +1,33 @@
+/* the offline manual of DOEDEL */
+#pragma once
+#include "SwtdHelp.h"
+
+static const swtd::ManLine kManual[] = {
+    { 'P', "A bagpipe, twice: the Scottish one everybody knows and a German medieval one that is really a bass. No samples, everything is calculated while you play.", "" },
+    { 'H', "Your first tune in 10 seconds", "" },
+    { 'R', "STEP 1 SCALE is on", "Middle C is the root. Every white key is one finger hole, so nothing you play is wrong. The B below middle C is the low seventh every pipe has. Switch SCALE off for all twelve tones." },
+    { 'R', "STEP 2 Hold a key", "The tune speaks at once, the drones need a moment until the bag is full. Let go of everything and the bag sinks." },
+    { 'R', "STEP 3 Play on without gaps", "A bagpipe cannot pause. Small gaps between your keys are closed for you." },
+    { 'R', "STEP 4 Listen to GRACE", "Pipers put tiny notes between the tones. GRACE plays them for you. Repeat a tone and you always hear one, even at 0, otherwise nobody could tell." },
+    { 'R', "STEP 5 Turn JUICE", "It makes the step between two tones fat: dark at first, from below, melting into the last one. The German starts with 0, it works there too." },
+    { 'H', "How hard you play", "" },
+    { 'P', "Velocity does nothing. A real bagpipe has no loud and soft either. Aftertouch presses the bag, the mod wheel is vibrato, CC 11 and a breath controller (CC 2) are the volume.", "" },
+    { 'H', "Two pipes", "" },
+    { 'R', "SCOTTISH GERMAN", "Each pipe keeps its own knobs, scale and root. Switch back and everything is where you left it." },
+    { 'R', "SPLIT", "Both at once: the German below middle C, the Scot from middle C up. They share the scale and the root. SCOTTISH and GERMAN then say whose knobs you turn." },
+    { 'R', "OCT", "0, -1 or -2: everything sounds that many octaves lower." },
+    { 'H', "The drones", "" },
+    { 'R', "The stones", "Click a drone and it stops, click again and it comes back. DRONES sets how loud they all are, BEAT how far apart they are tuned." },
+    { 'R', "HOLD", "The drones go on without you. Switch it off, or stop your DAW, and they end." },
+    { 'H', "Bag and tape", "" },
+    { 'R', "BAG", "Small and firm, or big and soft. A soft bag fills slowly and sways." },
+    { 'R', "SAG", "The arm gives way at every new tone. It remembers your choice." },
+    { 'R', "TAPE", "Recorded on tape: warmer, darker, loud moments bend softly. No hiss, no crackle." },
+    { 'H', "The brooch", "" },
+    { 'P', "Click its middle for the scale, a tone around it for the root. The drones follow.", "" },
+    { 'R', "PURE EQUAL", "PURE is how pipes are tuned: every tone locks to the drones. Next to a piano that can sound a little off, then pick EQUAL in the same menu." },
+    { 'H', "MPE keyboards", "" },
+    { 'P', "Switch MPE on and set the keyboard's bend range to 48. The tune bends, the drones stand still.", "" },
+    { 'H', "Another tuning", "" },
+    { 'P', "DOEDEL follows M1CR0 and every other MTS-ESP master.", "" },
+};
