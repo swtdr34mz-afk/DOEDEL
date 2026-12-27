@@ -45,13 +45,13 @@ void DoedelProcessor::prepareToPlay(double sr, int block)
     instNow = whole(INST); splitNow = value(SPLIT) > .5f; for (auto &h : hand) h = {}; for (auto &t : tone) t = { false, 0 }; std::fill(std::begin(waits), std::end(waits), false); std::fill(std::begin(isDown), std::end(isDown), false);
     pedal = halted = rolls = false; cc2 = cc11 = exprNow = 1; wheel = bendAll = pressAll = 0; std::fill(std::begin(bend), std::end(bend), 0.f); std::fill(std::begin(press), std::end(press), 0.f);
     brake.prepare((float)sr, .80f); untilControls = 0; vol = juce::Decibels::decibelsToGain(value(VOL), -30.0f); retune = true; controls(true); for (auto &q : pipe) q.prepare((float)sr);
-    tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune();
+    mist.prepare((float)sr); mist.set(value(MIST)); tape.prepare((float)sr); tape.set(tapeOf(value(TAPE))); tape.amt = tape.to; tape.tune();
     L.assign((size_t)juce::jmax(block, 512), 0.f); R = L; setLatencySamples(brake.look() + dp::Tape::LAG);
 }
 /* every 64 samples: the knobs glide. The colours are only worked out again while something moves */
 void DoedelProcessor::controls(bool atOnce)
 {
-    exprNow += (juce::jlimit(0.f, 1.f, cc2 * cc11) - exprNow) * (atOnce ? 1.f : .2f); tape.set(tapeOf(value(TAPE)));
+    exprNow += (juce::jlimit(0.f, 1.f, cc2 * cc11) - exprNow) * (atOnce ? 1.f : .2f); tape.set(tapeOf(value(TAPE))); mist.set(value(MIST));
     const float sag = value(SAG) / 3.f;
     for (int k = 0; k < NPIPES; k++) {
         auto &q = pipe[k]; auto &s = q.s; bool moved = retune; const bool now = atOnce || q.asleep(); auto g = [&](float &a, float b) { if (a == b) return; moved = true; a = now || std::abs(b - a) < 2e-4f ? b : a + (b - a) * .16f; }; auto h = [&](auto &a, auto b) { if (a != b) { a = b; moved = true; } };
@@ -114,11 +114,11 @@ void DoedelProcessor::render(float *l, float *r, int n)
         const int c = juce::jmin(n, untilControls); phrase(c); const float to = juce::Decibels::decibelsToGain(value(VOL), -30.0f); bool plays[NPIPES]; for (int k = 0; k < NPIPES; k++) plays[k] = !pipe[k].asleep() || pipe[k].bag.want > 0;
         for (int i = 0; i < c; i++) {
             float x = 0, y = 0; for (int k = 0; k < NPIPES; k++) if (plays[k]) { float a, b; pipe[k].mix(a, b); x += a * pipe[k].s.volume; y += b * pipe[k].s.volume; }
-            vol += (to - vol) * .002f; const float v = vol * exprNow; tape.run(x, y); x *= v; y *= v;
+            vol += (to - vol) * .002f; const float v = vol * exprNow; mist.run(x, y); tape.run(x, y); x *= v; y *= v;
             /* two pipes and their room together may be loud: dsp/room.h, Brake. The bend at the top is only the last net */
             brake.run(x, y);
             auto safe = [](float q) { return q > .9f ? .9f + .07f * std::tanh((q - .9f) / .07f) : q < -.9f ? -.9f + .07f * std::tanh((q + .9f) / .07f) : q; };
-            l[i] = safe(x); r[i] = safe(y); if (!std::isfinite(l[i]) || !std::isfinite(r[i])) { l[i] = r[i] = 0; brake.clear(); tape.prepare((float)getSampleRate()); } }
+            l[i] = safe(x); r[i] = safe(y); if (!std::isfinite(l[i]) || !std::isfinite(r[i])) { l[i] = r[i] = 0; brake.clear(); mist.clear(); tape.prepare((float)getSampleRate()); } }
         l += c; r += c; n -= c; untilControls -= c; }
 }
 void DoedelProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &midi)

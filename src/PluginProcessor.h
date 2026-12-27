@@ -6,11 +6,12 @@
 #include "pipes.h"
 #include "scales.h"
 #include "tape.h"
+#include "mist.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdTuning.h"
 
 namespace ddp {
-enum Param { INST, DRONES, REED, WOOD, WARM, JUICE, GRACE, LIFE, BEAT, VIB, BAG, ROOM, SIZE, OCT, D1, D2, D3, TAPE, VOL, HOLD, SPLIT, SAG, MPE, SCALE, BLACK, KIND, ROOT, TUNE, NPARAM };
+enum Param { INST, DRONES, REED, WOOD, WARM, JUICE, GRACE, LIFE, BEAT, VIB, BAG, ROOM, SIZE, OCT, D1, D2, D3, TAPE, MIST, VOL, HOLD, SPLIT, SAG, MPE, SCALE, BLACK, KIND, ROOT, TUNE, NPARAM };
 enum { SCOTTISH = dp::SCOTTISH, GERMAN = dp::GERMAN, NPIPES }; enum { PURE, EQUAL };
 inline bool isSwitch(int p) { return (p >= D1 && p <= D3) || p == HOLD || p == SPLIT || p == MPE || p == SCALE || p == BLACK; }
 inline bool isChoice(int p) { return p == INST || p == TAPE || p == OCT || (p >= D1 && p <= D3) || p >= HOLD; }
@@ -26,7 +27,7 @@ inline const Def DEF[NPARAM] = {
     { "inst", "PIPE", 0, NPIPES - 1, SCOTTISH, GERMAN, "" }, { "drones", "DRONES", 0, 1, .60f, .60f, "" }, { "reed", "REED", 0, 1, .46f, .50f, "" }, { "wood", "WOOD", 0, 1, .70f, .55f, "" }, { "warm", "WARM", 0, 1, .80f, .35f, "" },
     { "juice", "JUICE", 0, 1, .95f, 0, "" }, { "grace", "GRACE", 0, 1, .60f, .60f, "" }, { "life", "LIFE", 0, 1, .55f, .65f, "" }, { "beat", "BEAT", 0, 1, .40f, .50f, "" }, { "vib", "VIBRATO", 0, 1, .55f, 0, "" }, { "bag", "BAG", 0, 1, .50f, .50f, "" },
     { "room", "ROOM", 0, 1, .40f, .36f, "" }, { "size", "SIZE", 0, 1, .52f, .46f, "" }, { "oct", "OCT", 0, 3, 0, 0, "" }, { "d1", "BASS DRONE", 0, 1, 1, 1, "" }, { "d2", "DRONE 2", 0, 1, 1, 1, "" }, { "d3", "DRONE 3", 0, 1, 1, 1, "" },
-    { "tape", "TAPE", 0, 3, 0, 0, "" }, { "vol", "VOLUME", -30, 12, 0, 0, "dB" }, { "hold", "HOLD", 0, 1, 0, 0, "" }, { "split", "SPLIT", 0, 1, 0, 0, "" }, { "sag", "SAG", 0, 3, 0, 0, "" }, { "mpe", "MPE", 0, 1, 1, 1, "" }, { "scale", "SCALE", 0, 1, 1, 1, "" }, { "black", "BLACK KEYS", 0, 1, 0, 0, "" },
+    { "tape", "TAPE", 0, 3, 0, 0, "" }, { "mist", "MIST", 0, 1, 0, 0, "" }, { "vol", "VOLUME", -30, 12, 0, 0, "dB" }, { "hold", "HOLD", 0, 1, 0, 0, "" }, { "split", "SPLIT", 0, 1, 0, 0, "" }, { "sag", "SAG", 0, 3, 0, 0, "" }, { "mpe", "MPE", 0, 1, 1, 1, "" }, { "scale", "SCALE", 0, 1, 1, 1, "" }, { "black", "BLACK KEYS", 0, 1, 0, 0, "" },
     { "kind", "SCALE KIND", 0, scales::NSCALES - 1, 0, 3, "" }, { "root", "ROOT", 0, 11, 10, 9, "" }, { "tune", "TUNING", 0, 1, PURE, PURE, "" } };
 /* the key of a pipe's root: the Scot around the B flat above middle C, the German an octave lower around A */
 inline int rootKey(int pipe, int root) { const int at = pipe == GERMAN ? 57 : 70; const int d = (((root - at) % 12) + 18) % 12 - 6; return at + d; }
@@ -107,7 +108,7 @@ private:
     void swap(int from, int to);
     int engine(int note) const { return splitNow ? (note < ddp::SPLITKEY ? ddp::GERMAN : ddp::SCOTTISH) : instNow; }
     void silence(); void choose(); void controls(bool atOnce = false); void phrase(int samples); void render(float *, float *, int);
-    dp::Pipes pipe[ddp::NPIPES]; dp::Tape tape; pk::Brake brake; swtd::Tuning tuning; scales::Tone tone[128] {}; bool retune = false;
+    dp::Pipes pipe[ddp::NPIPES]; dp::Tape tape; dp::Mist mist; pk::Brake brake; swtd::Tuning tuning; scales::Tone tone[128] {}; bool retune = false;
     struct Down { int note = 0, ch = 1; };
     struct Hand { Down held[32]; int n = 0, solo = -1, ch = 1, left = 0; void press(Down); void lift(int note); } hand[ddp::NPIPES];      /* the keys that are down, the last one sounds; how long the last tone still rings on */
     bool splitNow = false, pedal = false, waits[128] {}, isDown[128] {}; int instNow = 0;
