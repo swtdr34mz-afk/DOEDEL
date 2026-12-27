@@ -26,6 +26,7 @@ static const swtd::TipText kTips[] = {
     { "BAG", u8"The bag under the arm. Down: small and firm, it starts and stops at once. Up: big and soft, it wails when you begin, and when you let go it sinks and moans for a long time." },
     { "ROOM", u8"How much of the room you hear." },
     { "SIZE", u8"From a small room to a valley." },
+    { "MIST", u8"Pull the tassels down and the piper walks away, over the water: duller, softer, more of him comes back from the hills, and the wind carries him here and there. Double-click: he stands beside you again." },
     { "VOLUME", u8"What goes out. It is not part of a sound." },
     { "THE DISPLAY", u8"The sound. Click for the list, the arrows step through it." },
     { "SAVE", u8"Type a name, press Enter: the sound is yours and stays through every update." },

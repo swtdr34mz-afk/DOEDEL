@@ -10,12 +10,13 @@ struct Mist {
     float amt = 0, to = 0, sr = 48000; pk::Reverb valley; pk::Delay air[2]; pk::Rng r; bool awake = false;
     float at_ = 0, fc = 1, kh = .1f, kl = .01f, ks = .001f, z1[2]{}, z2[2]{}, lo[2]{}, e1[2]{}, e2[2]{}, low = 0, kv = .02f;
     struct Slow { float t = 0, a = 0, b = 0, left = 0; float step(float dt, float every, pk::Rng &q) { if ((left -= dt) <= 0) { t = q.bi(); left = every * (1 + .5f * q.bi()); } const float k = 1 - std::exp(-dt * 3.2f / every); a += k * (t - a); b += k * (a - b); return b; } } wind, drift[2];
-    float gust = 1, gustTo = 1, off[2]{}, offTo[2]{}, fcTo = 1; int count = 0;
+    float gust = 1, gustTo = 1, off[2]{}, offTo[2]{}, fcTo = 1; int count = 0, hush = 0;
     void prepare(float x) { *this = Mist(); sr = x; r.s = 20261227u; valley.init(x); for (auto &a : air) a.init((int)(.62f * x)); valley.set(x, .41f, .30f, .55f, .16f); kh = 1 - std::exp(-pk::TAU * 950 / x); kl = 1 - std::exp(-pk::TAU * 75 / x); ks = 1 - std::exp(-1 / (.02f * x)); kv = 1 - std::exp(-pk::TAU * 190 / x); }
     void clear() { valley.clear(); for (auto &a : air) a.clear(); amt = at_ = 0; off[0] = 0; awake = false; }      /* (no memory is asked for: this may happen while it plays) */
     void set(float a) { to = std::clamp(a, 0.f, 1.f); }
     void run(float &L, float &R) {
         if (!awake) { if (to <= 0 && amt <= 0) return; awake = true; valley.clear(); for (int c = 0; c < 2; ++c) { air[c].clear(); z1[c] = z2[c] = c ? R : L; lo[c] = e1[c] = e2[c] = 0; } at_ = 0; fc = fcTo = 1; count = 0; }
+        if (std::fabs(L) + std::fabs(R) < 1e-7f) { if (++hush > (int)(1.5f * sr) && valley.energy < 1e-11f) { hush = (int)(1.5f * sr) + 1; L = R = 0; return; } } else hush = 0;      /* nobody plays and the hills are silent: nothing to work out */
         if (--count < 0) { count = 31; const float dt = 32 / sr;
             amt += (to - amt) * (1 - std::exp(-dt / .09f)); if (std::fabs(to - amt) < 1e-4f) amt = to;
             const float w = std::tanh(1.9f * wind.step(dt, 2.6f, r)), m = amt; gustTo = std::exp2(m * .5f * w);      /* the wind: here and away again, up to about 3 dB either way, and what it carries away loses its treble first */

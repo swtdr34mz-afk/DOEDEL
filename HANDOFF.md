@@ -1,6 +1,7 @@
 # HANDOFF - DÖDEL (two bagpipes in one: SCOTTISH and GERMAN; in the DAW and in files: DOEDEL)
 
 ## State (27.12.2026)
+- 1.1: MIST (a user's wish, sound and look accepted on 27.12.2026): the tassels are the control.
 - Released as 1.0 (freed on 27.12.2026 after test version 2). Card, manual and Discord text are in the website's repository.
 - GERMAN has the octaves +1, 0, -1 on purpose: at -2 the tune lay on its own drones.
 - Open: nothing. Not heard by anyone on a Mac or on Linux yet.
@@ -14,9 +15,11 @@
 ## Code
 - `dsp/pipes.h`: `Bag` one pressure for all reeds (`pc` = the chanter's own, quick, so a key speaks at once), `Reed` a drone, `Chanter` the melody pipe, `Bank` the overtones in blocks of 16, `Pipes::play` with GRACE (ornaments from how long the last tone stood and where the line goes). JUICE draws from its own dice, so 0 is bare fingers. Early reflections above .4 on the chanter make single tones 5 dB louder.
 - `soft` (= BAG) and `rough` (= LIFE, 0 for the German) are 0 in the demos, so those still give the accepted examples. `yowl` = the start from below, `moan` = the tune's end, `wail` = the drones'. HOLD ends the tune cleanly.
+- `dsp/mist.h`: MIST, one for both pipes, after the mix and before the tape: air (duller, narrower), two far walls, a valley (the same reverberator), wind up to 3 dB. At 0 bit for bit the old sound; asleep when it is silent.
 - `src/PluginProcessor`: the knobs glide every 64 samples, colours are only worked out again while something moves; `phrase` = the last tone rings on for 80 ms, the drones wait 300 ms.
 - `src/PluginEditor`: four pictures (dark and lit, for each pipe), every light is cut out of the lit one; `mix` 0 to 1 = the Scot becomes the German. Knobs: caps stand in their light, only grain and pointer turn, 19 or 31 stones.
-- Pictures: `tools/design/jobs.txt` (48 shares), a push to `art/...` renders them, `join.py DIR a.exr a` (b, c, d), then `assets.py DIR ../../res/gui` writes the pictures and `src/Keys.h`.
+- The cord (`Cord` in the editor) hangs in 29 pictures for each pipe (`mist_s00..28`, `mist_g00..28`: colour beside its mask), between two of them it shifts. `Fog` = the mist on the cloth, a small drifting pattern under a cut-out of the pipes (`free.jpg` = where the cloth lies free).
+- Pictures: `tools/design/jobs.txt` (48 shares of the panel, then the cord `s..`, `g..` and the masks; `now.txt` = which of them a push renders; the cord's go into DIR/mist), a push to `art/...` renders them, `join.py DIR a.exr a` (b, c, d), then `assets.py DIR ../../res/gui` writes the pictures and `src/Keys.h`.
 - GPL for `src/`, MPL for `dsp/`.
 
 ## Test

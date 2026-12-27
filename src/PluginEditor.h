@@ -61,6 +61,40 @@ public:
 private:
     Panel &panel;
 };
+/* MIST: the cord with its tassels. Pull it down and the piper goes away over the water. Every place of the cord is a picture (tools/design/scene.py, PULL), between two of them it glides */
+class Cord : public juce::Component
+{
+public:
+    explicit Cord(Panel &p);
+    void paint(juce::Graphics &) override;      /* only the word; the cord itself hangs over the panel's edge: Panel::paint */
+    bool hitTest(int, int) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    void mouseEnter(const juce::MouseEvent &) override;
+    void mouseExit(const juce::MouseEvent &) override;
+    void step(float dt);
+    void hang(juce::Graphics &, float mix);
+    void forget() { for (auto &q : kept) q = {}; }
+    static juce::Rectangle<int> area();
+    static constexpr float THROW = 138; Lamp lamp; float pull = -1;      /* how far it hangs out right now */
+private:
+    const juce::Image &picture(int look, int at);
+    struct Kept { int look = -1, at = 0; uint32_t used = 0; juce::Image im; } kept[8]; uint32_t clock = 0;
+    Panel &panel; float start = 0; bool open = false; swtd::Grip grip;
+};
+/* the mist itself: it lies on the cloth, behind the pipes, and drifts while something sounds */
+struct Fog {
+    static constexpr int Y = 90, H = 350, CELLS = 300, ROWS = 70; Fog();
+    void fit(const pics::Rgb (&dark)[2]);
+    bool step(float dt, float to, bool blows);      /* true: it looks different now */
+    void draw(juce::Graphics &, float mix);
+    float amount = 0;
+private:
+    void lay(float mix); std::vector<float> noise[2]; float at[2] { 0, 40 }, wind = 0, waits = 0, laid = -1; bool moved = true; juce::Image sheet, front[2];
+};
 class Bagpipe : public juce::Component      /* the pipes and the brooch: what is clicked, what is lit */
 {
 public:
@@ -98,6 +132,7 @@ public:
     void fit(double scale);
     static std::vector<szoom::Section> sections();
     void show(int p); void say(const juce::String &t, double ms = 1300);
+    int shownNow() const { return shown; }
     void choose(int param, int v);
     void tick(float dt);
     juce::Font font(float h, float kern = 0) const { return juce::Font(juce::FontOptions(face)).withPointHeight(h).withExtraKerningFactor(kern); }
@@ -105,7 +140,7 @@ public:
     void write(juce::Graphics &, const juce::String &, juce::Point<float> middle, float height, float kern, float most = 1e6f) const;      /* centred on its capitals */
     DoedelProcessor &proc;
     juce::OwnedArray<Control> controls; juce::OwnedArray<Bead> beads; juce::OwnedArray<Word> words;
-    Bagpipe pipe;
+    Bagpipe pipe; Cord cord; Fog fog;
     float mix = -1;                                                     /* 0: the Scot, 1: the German */
     int look() const { return mix > .5f ? 1 : 0; }
     juce::Colour foil() const;                                          /* what is stamped into the leather: silver or gold */
