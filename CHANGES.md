@@ -1,7 +1,9 @@
 # Changes
 
 ## Unreleased
-- [minor] MIST, wished for by a user: pull the tassels down and the piper walks away, over the water. Duller, softer, more of him comes back from the hills, and the wind carries him here and there
+
+## 1.1
+- MIST, wished for by a user: pull the tassels down and the piper walks away, over the water. Duller, softer, more of him comes back from the hills, and the wind carries him here and there
 - The mist also rolls over the tartan behind the pipes, and it drifts as long as something sounds
 - Works for both pipes, a double click brings the piper back. Your sounds and projects stay as they are: MIST is at 0
 
