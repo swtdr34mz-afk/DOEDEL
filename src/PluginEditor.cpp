@@ -37,6 +37,7 @@ template <class F> juce::Image cut(const pics::Rgb &a, const pics::Rgb &b, float
 }
 /* smooth noise for the grain of the caps */
 inline float hash(int x, int y) { uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return (float)((h ^ (h >> 16)) & 0xffff) / 32767.5f - 1; }
+inline float noise(float, float); inline float hashed(float x, float y) { return noise(x + 200, y + 200); }
 inline float noise(float x, float y) { const float fx = std::floor(x), fy = std::floor(y), p = x - fx, q = y - fy, u = p * p * (3 - 2 * p), v = q * q * (3 - 2 * q); const int i = (int)fx, j = (int)fy; return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; }
 /* the light around a word: round at its ends and thinning out, never a box */
 float shine(float x, float y, float hw, float hh, float soft) { const float d = std::hypot(juce::jmax(0.0f, std::abs(x) - hw), juce::jmax(0.0f, std::abs(y) - hh)), q = 1 - sm(1.5f, soft, d); return q * std::sqrt(q); }
@@ -154,10 +155,101 @@ void Word::paint(juce::Graphics &g)
 }
 void Word::mouseDown(const juce::MouseEvent &e) { if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, panel.proc.param(param)); return; } if (param == INST) { swtd::gestureTouch(this, panel.proc.param(INST)); panel.proc.take(value); panel.say(pipeName(value)); } else panel.choose(param, says()); if (param == SAG) winsize::keep("sag", value); }
 
+/* ---- the cord */
+juce::Rectangle<int> Cord::area() { return { CORD[0], CORD[1] - 4, CORD[2], CORD[3] + 8 }; }
+Cord::Cord(Panel &p) : panel(p) { setBounds(384, 446, 90, 440); setMouseCursor(juce::MouseCursor::UpDownResizeCursor); setTitle(DEF[MIST].name); }
+bool Cord::hitTest(int x, int y)
+{
+    const float X = (float)(x + getX()), Y = (float)(y + getY()), up = THROW * (1 - juce::jlimit(0.0f, 1.0f, pull)); if (std::abs(X - WORD_X[13]) < 34 && std::abs(Y - WORD_Y[13]) < 15) return true;
+    return Y < 838 - up && (Y > 625 - up ? X > 388 && X < 468 : X > 396 && X < 464);      /* the tassels, and the cord above them */
+}
+void Cord::paint(juce::Graphics &g)
+{
+    { juce::Graphics::ScopedSaveState k(g); g.addTransform(juce::AffineTransform::translation((float)-getX(), (float)-getY())); lamp.draw(g, lamp.shown, panel.mix); }
+    if (panel.proc.midiLearn.isLearning(panel.proc.param(MIST)->getParameterIndex())) { g.setColour(HOT); g.drawRoundedRectangle(juce::Rectangle<float>(72, 32).withCentre({ WORD_X[13] - (float)getX(), WORD_Y[13] - (float)getY() }), 6, 2); }
+}
+/* one place of the cord at the screen's pixels; the last few are kept */
+const juce::Image &Cord::picture(int look, int at)
+{
+    auto *q = &kept[0]; for (auto &k : kept) { if (k.look == look && k.at == at && k.im.isValid()) { k.used = ++clock; return k.im; } if (k.used < q->used) q = &k; }
+    const auto a = pics::unpack(pics::load("mist_" + juce::String(look ? "g" : "s") + juce::String(at).paddedLeft('0', 2) + "_jpg")); const int w = a.w / 2, h = a.h; std::vector<uint8_t> z((size_t)(w * h * 4));      /* the colour, beside it how much of it there is */
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const uint8_t *c = &a.p[(size_t)((y * a.w + x) * 3)]; const int m = c[w * 3 + 1] < 4 ? 0 : c[w * 3 + 1] > 251 ? 255 : c[w * 3 + 1]; uint8_t *o = &z[(size_t)((y * w + x) * 4)]; for (int i = 0; i < 3; i++) o[i] = (uint8_t)((c[i] * m + 127) / 255); o[3] = (uint8_t)m; }
+    const int W = juce::jmax(1, juce::roundToInt(CORD[2] * panel.px)), H = juce::jmax(1, juce::roundToInt(CORD[3] * panel.px)); std::vector<uint8_t> d((size_t)(W * H * 4)); pics::scale(z.data(), w, h, w * 4, d.data(), W, H, 4);
+    auto im = pics::blank(W, H); { const juce::Image::BitmapData b(im, juce::Image::BitmapData::writeOnly); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { const uint8_t *c = &d[(size_t)((y * W + x) * 4)]; ((juce::PixelARGB *)b.getPixelPointer(x, y))->setARGB(c[3], juce::jmin(c[0], c[3]), juce::jmin(c[1], c[3]), juce::jmin(c[2], c[3])); } }
+    *q = { look, at, ++clock, pics::finished(im) }; return q->im;
+}
+void Cord::hang(juce::Graphics &g, float m)
+{
+    const float v = juce::jlimit(0.0f, 1.0f, pull) * (CORDS - 1), s = (float)juce::jmax(.1, panel.px); const int at = juce::jlimit(0, CORDS - 1, juce::roundToInt(v)); const float dy = std::round((v - (float)at) * THROW / (CORDS - 1) * s) / s;
+    for (int k = 0; k < 2; k++) if (const float o = k ? m : 1 - m; o > .002f) exact(g, picture(k, at), { (float)CORD[0], (float)CORD[1] + dy }, (float)CORD[2], o > .998f ? 1 : o);
+}
+void Cord::step(float dt)
+{
+    const float to = panel.proc.value(MIST), was = pull; if (pull < 0) pull = to; else { pull += (to - pull) * juce::jmin(1.0f, dt * 24); if (std::abs(pull - to) < .0015f) pull = to; }
+    if (pull != was) { panel.repaint(area()); if (panel.shownNow() == MIST) panel.show(MIST); }
+    if (lamp.towards(to < .004f ? 0.0f : .45f + .55f * to, dt, 16, 9)) repaint();
+}
+void Cord::mouseEnter(const juce::MouseEvent &) { panel.show(MIST); }
+void Cord::mouseExit(const juce::MouseEvent &) { if (!open) panel.show(-1); }
+void Cord::mouseDown(const juce::MouseEvent &e)
+{
+    auto *p = panel.proc.param(MIST); if (e.mods.isPopupMenu()) { swtd::MidiLearn::showMenuFor(*this, p); return; } if (e.mods.isCommandDown()) return;
+    start = p->getValue(); open = true; grip.take(p); panel.show(MIST);
+}
+/* it is a cord: it comes along with the hand, downwards */
+void Cord::mouseDrag(const juce::MouseEvent &e)
+{
+    if (!open) return;
+    auto *p = panel.proc.param(MIST); const float v = juce::jlimit(0.0f, 1.0f, start + (float)e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : THROW)); if (std::abs(v - p->getValue()) > 1e-6f) p->setValueNotifyingHost(v);
+}
+void Cord::mouseUp(const juce::MouseEvent &) { if (!open) return; open = false; grip.letGo(); if (!isMouseOver()) panel.show(-1); }
+void Cord::mouseDoubleClick(const juce::MouseEvent &e) { if (e.mods.isPopupMenu()) return; auto *p = panel.proc.param(MIST); swtd::gestureTouch(this, p); p->setValueNotifyingHost(p->getDefaultValue()); start = p->getValue(); }
+void Cord::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    const int s = swtd::wheelSteps(this, w); if (s == 0) return;
+    auto *p = panel.proc.param(MIST); const float v = juce::jlimit(0.0f, 1.0f, p->getValue() + (float)s * 0.02f); if (std::abs(v - p->getValue()) < 1e-6f) return; swtd::gestureTouch(this, p); p->setValueNotifyingHost(v);
+}
+
+/* ---- the mist. Two soft patterns that pass each other, so it never repeats itself; small and stretched, it has no edges */
+Fog::Fog()
+{
+    for (int l = 0; l < 2; l++) { noise[l].resize((size_t)(CELLS * ROWS)); double sum = 0, sq = 0;
+        for (int y = 0; y < ROWS; y++) for (int x = 0; x < CELLS; x++) { float v = 0; const float a = juce::MathConstants<float>::twoPi * (float)x / CELLS; static const float S[4] = { 1.1f, 2.3f, 4.6f, 9.0f }, A[4] = { 1, .62f, .34f, .16f };      /* round a cylinder: it closes */
+            for (int o = 0; o < 4; o++) { const float r = S[o] * 1.35f, u = std::cos(a) * r + 31.7f * (float)(o + 5 * l), w = std::sin(a) * r + 17.3f * (float)(o + 1), h = (float)y / ROWS * S[o] * 2.1f; v += A[o] * (.5f * hashed(u + h * .7f, w + h) + .5f * hashed(u - h, w + h * .8f + 9.1f)); }
+            noise[l][(size_t)(y * CELLS + x)] = v; sum += v; sq += v * v; }
+        const double n = CELLS * ROWS, m = sum / n, d = std::sqrt(juce::jmax(1e-9, sq / n - m * m)); for (auto &v : noise[l]) v = (float)((v - m) / d); }
+}
+void Fog::fit(const pics::Rgb (&dark)[2])
+{
+    const int w = dark[0].w, h = dark[0].h; if (w < 4) return; const int y0 = juce::roundToInt((double)Y * h / Panel::H), n = juce::jmin(h - y0, juce::roundToInt((double)H * h / Panel::H)); const auto free = pics::sized("free_jpg", w, 2 * n);
+    pics::each(2, [&](int l) { auto im = pics::blank(w, n); { const juce::Image::BitmapData b(im, juce::Image::BitmapData::writeOnly); for (int y = 0; y < n; y++) for (int x = 0; x < w; x++) { const int a = 255 - free.p[(size_t)(((l * n + y) * w + x) * 3 + 1)]; const uint8_t *c = &dark[l].p[(size_t)(((y0 + y) * w + x) * 3)]; ((juce::PixelARGB *)b.getPixelPointer(x, y))->setARGB((uint8_t)a, (uint8_t)(c[0] * a / 255), (uint8_t)(c[1] * a / 255), (uint8_t)(c[2] * a / 255)); } } front[l] = im; });
+    for (auto &f : front) f = pics::finished(f);
+}
+bool Fog::step(float dt, float to, bool blows)
+{
+    const float was = amount; amount += (to - amount) * juce::jmin(1.0f, dt * 3.2f); if (std::abs(amount - to) < .003f) amount = to; wind += ((blows ? 1.0f : 0.0f) - wind) * juce::jmin(1.0f, dt * .8f); if (wind < .02f && !blows) wind = 0;
+    if (amount <= 0 && was <= 0) return false; waits += dt; const bool turning = amount != was; if (!turning && wind <= 0) return false; if (waits < (turning ? .030f : .080f)) return false;      /* it drifts slowly: twelve pictures a second are plenty */
+    at[0] += waits * wind * 2.1f; at[1] += waits * wind * .85f; for (auto &a : at) a = std::fmod(a, (float)CELLS); waits = 0; moved = true; return true;
+}
+void Fog::lay(float mix)
+{
+    auto im = pics::blank(CELLS, ROWS); const juce::Image::BitmapData b(im, juce::Image::BitmapData::writeOnly); const float k = .92f * std::pow(amount, .75f), c[3] = { 150 + 14 * mix, 161 - 15 * mix, 165 - 45 * mix };      /* the Scot's mist is cold, the German's stands in candle light */
+    for (int y = 0; y < ROWS; y++) { const float v = sm(0, .55f, (float)y / ROWS) * .78f + .22f; uint32_t dither = (uint32_t)(y * 7919 + 1); for (int x = 0; x < CELLS; x++) { float f = 0; for (int l = 0; l < 2; l++) { const float q = (float)x + (float)CELLS - at[l]; const int i = (int)q; const float p = q - (float)i; const float *r = &noise[l][(size_t)(y * CELLS)]; f += r[i % CELLS] * (1 - p) + r[(i + 1) % CELLS] * p; }
+        dither = dither * 1664525u + 1013904223u; const float a = juce::jlimit(0.0f, 1.0f, .50f + .165f * f) * v * k; const int A = juce::jlimit(0, 255, (int)(255 * a + (float)(dither >> 24) / 256)); ((juce::PixelARGB *)b.getPixelPointer(x, y))->setARGB((uint8_t)A, (uint8_t)(c[0] * (float)A / 255), (uint8_t)(c[1] * (float)A / 255), (uint8_t)(c[2] * (float)A / 255)); } }
+    sheet = im; moved = false; laid = mix;
+}
+void Fog::draw(juce::Graphics &g, float m)
+{
+    if (amount <= .002f || !front[0].isValid() || !g.getClipBounds().intersects(juce::Rectangle<int>(0, Y, Panel::W, H))) return;
+    if (moved || laid != m) lay(m);
+    { juce::Graphics::ScopedSaveState k(g); g.reduceClipRegion(0, Y, Panel::W, H); g.setOpacity(1); g.drawImage(sheet, juce::Rectangle<float>(-6, Y - 6, Panel::W + 12, H + 12)); }
+    for (int k = 0; k < 2; k++) if (const float o = k ? m : 1 - m; o > .002f) exact(g, front[k], { 0, (float)Y }, Panel::W, o > .998f ? 1 : o);
+}
+
 /* ---- the pipes and the brooch */
 void Bagpipe::fit()
 {
-    const float s = (float)panel.dark[0].w / 1500.0f; struct Made { juce::Image im; juce::Rectangle<float> box; }; const int nb = panel.beads.size(), nw = panel.words.size(), all = LAMPS + nb + nw; std::vector<Made> made((size_t)(2 * all));
+    const float s = (float)panel.dark[0].w / 1500.0f; struct Made { juce::Image im; juce::Rectangle<float> box; }; const int nb = panel.beads.size(), nw = panel.words.size(), all = LAMPS + nb + nw + 1; std::vector<Made> made((size_t)(2 * all));
     pics::each(2 * all, [&](int job) {
         const int l = job / 2, w = job % 2; auto &m = made[(size_t)job]; const auto &a = panel.dark[w], &b = panel.lit[w];
         auto round = [&](float x, float y, float r0, float r1) { m.im = cut(a, b, s, juce::Rectangle<float>(2 * r1, 2 * r1).withCentre({ x, y }), m.box, [=](float X, float Y) { return 1 - sm(r0, r1, std::hypot(X - x, Y - y)); }); };
@@ -165,8 +257,9 @@ void Bagpipe::fit()
         else if (l < DRONE) round(HOLE_X[l - HOLES], HOLE_Y[l - HOLES], 20, 38);
         else if (l < LAMPS) round(DRONE_X[w][l - DRONE], DRONE_Y[w][l - DRONE], 13, 27);
         else if (l < LAMPS + nb) round(BEAD_X[l - LAMPS], BEAD_Y[l - LAMPS], 10.5f, 19.5f);
+        else if (l == all - 1) m.im = cut(a, b, s, juce::Rectangle<float>(80, 44).withCentre({ WORD_X[13], WORD_Y[13] }), m.box, [](float X, float Y) { return shine(X - WORD_X[13], Y - WORD_Y[13], 26, 7, 13); });
         else { const auto *q = panel.words[l - LAMPS - nb]; const float x = WORD_X[q->index], y = WORD_Y[q->index], hw = (float)q->getWidth() * .5f; m.im = cut(a, b, s, q->getBounds().toFloat(), m.box, [=](float X, float Y) { return shine(X - x, Y - y, hw - 14, 6, 13); }); } });
-    for (int i = 0; i < all; i++) { auto &l = i < LAMPS ? lamp[i] : i < LAMPS + nb ? panel.beads[i - LAMPS]->lamp : panel.words[i - LAMPS - nb]->lamp; for (int w = 0; w < 2; w++) if (auto &m = made[(size_t)(2 * i + w)]; m.im.isValid()) { l.light[w] = pics::finished(m.im); l.box[w] = m.box; } }
+    for (int i = 0; i < all; i++) { auto &l = i < LAMPS ? lamp[i] : i == all - 1 ? panel.cord.lamp : i < LAMPS + nb ? panel.beads[i - LAMPS]->lamp : panel.words[i - LAMPS - nb]->lamp; for (int w = 0; w < 2; w++) if (auto &m = made[(size_t)(2 * i + w)]; m.im.isValid()) { l.light[w] = pics::finished(m.im); l.box[w] = m.box; } }
 }
 int Bagpipe::drone(juce::Point<int> p) const
 {
@@ -230,7 +323,7 @@ void Bagpipe::paint(juce::Graphics &g)
     panel.hotText(g, on ? sc.name : "ALL", { DISC_X, DISC_Y - 13 }, on ? 27 : 31, .03f, 1, 100); inlay(shownAs(TUNE, panel.proc.value(TUNE)), { DISC_X, DISC_Y + 12 }, 18, .075f, 1, true); inlay("ON " + juce::String(noteName(root)), { DISC_X, DISC_Y + 32 }, 16, .05f, 1, true);
 }
 
-Panel::Panel(DoedelProcessor &p) : proc(p), pipe(*this)
+Panel::Panel(DoedelProcessor &p) : proc(p), pipe(*this), cord(*this)
 {
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("AlegreyaDoedel_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
@@ -238,6 +331,7 @@ Panel::Panel(DoedelProcessor &p) : proc(p), pipe(*this)
     auto bead = [&](int pr, int w) { addAndMakeVisible(beads.add(new Bead(*this, beads.size(), pr, w))); }; bead(SCALE, 88); bead(BLACK, 136); bead(MPE, 76); bead(HOLD, 78); bead(SPLIT, 82);
     for (int i = 0; i < 13; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); const auto s = Control::shape(i); c->setBounds(juce::roundToInt(s.x) - s.side / 2, juce::roundToInt(s.y) - s.side / 2, s.side, s.side); addAndMakeVisible(c); }
     for (int i = 0; i < 13; i++) addAndMakeVisible(words.add(new Word(*this, i, i < 4 ? SAG : i < 8 ? TAPE : i < 10 ? INST : OCT, i < 8 ? i % 4 : i < 10 ? i - 8 : i - 10)));
+    addAndMakeVisible(cord);
     help.withZoom().withManual(kManual, juce::String::fromUTF8("D\xc3\x96" "DEL")); help.setBounds(329, 43, 28, 28); addAndMakeVisible(help); kofi.setBounds(365, 43, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 5)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120a04)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, HOT); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
@@ -262,7 +356,7 @@ void Panel::fit(double s)
     if (std::abs(s - px) < 1e-4) return;
     px = s; auto at = [s](double v) { return juce::jmax(1, juce::roundToInt(v * s)); }; const int w = at(W), h = at(H);
     pics::each(4, [&](int i) { static const char *const N[4] = { "panel_jpg", "lit_jpg", "german_jpg", "germanlit_jpg" }; (i & 1 ? lit : dark)[i / 2] = pics::sized(N[i], w, h); });
-    pipe.fit(); for (int i = 0; i < 2; i++) back[i] = pics::finished(pics::image(dark[i])); for (auto *k : controls) k->drawn[0] = k->drawn[1] = -1; repaint();
+    pipe.fit(); fog.fit(dark); cord.forget(); for (int i = 0; i < 2; i++) back[i] = pics::finished(pics::image(dark[i])); for (auto *k : controls) k->drawn[0] = k->drawn[1] = -1; repaint();
 }
 void Panel::write(juce::Graphics &g, const juce::String &t, juce::Point<float> c, float h, float kern, float most) const
 {
@@ -289,6 +383,7 @@ void Panel::paint(juce::Graphics &g)
 {
     if (!back[0].isValid()) { g.fillAll(NIGHT); return; }
     g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality); const float m = juce::jlimit(0.0f, 1.0f, mix); if (m < .998f) exact(g, back[0], {}, W, 1); if (m > .002f) exact(g, back[1], {}, W, m > .998f ? 1 : m);
+    fog.draw(g, m); if (g.getClipBounds().intersects(Cord::area())) cord.hang(g, m);
     if (!g.getClipBounds().intersects(DISPLAY)) return;
     hotText(g, shown >= 0 ? juce::String(DEF[shown].name) + "   " + shownAs(shown, proc.value(shown)) : note.isNotEmpty() ? note : soundName(), NAME.toFloat().getCentre(), 24, 0.06f, 1, (float)NAME.getWidth() - 4);
     auto arrow = [&](juce::Rectangle<int> b, float d) { const auto c = b.getCentre().toFloat(); juce::Path p; p.addTriangle(c.x - d * 5, c.y - 7, c.x - d * 5, c.y + 7, c.x + d * 6, c.y); g.setColour(AMBER.withAlpha(.040f)); for (float w = 1.5f; w < 17; w += 1.5f) g.strokePath(p, juce::PathStrokeType(w, juce::PathStrokeType::curved)); g.setColour(HOT); g.fillPath(p); };
@@ -360,7 +455,7 @@ void Panel::tick(float dt)
 {
     if (const int b = proc.beat(); b != beatSeen) { beatSeen = b; quiet = 0; } else quiet += dt;      /* the host stopped asking for sound in the middle of a tone: nobody plays */
     const float to = (float)proc.whole(INST); if (mix < 0) { mix = to; repaint(); } else if (std::abs(mix - to) > 1e-4f) { mix = to > mix ? juce::jmin(to, mix + dt * 4.5f) : juce::jmax(to, mix - dt * 4.5f); repaint(); }      /* one pipe becomes the other */
-    proc.settle(); pipe.step(dt); for (auto *w : words) w->step(dt); for (auto *b : beads) b->step(dt);
+    proc.settle(); pipe.step(dt); for (auto *w : words) w->step(dt); for (auto *b : beads) b->step(dt); cord.step(dt); if (fog.step(dt, proc.value(MIST), proc.droning() && quiet < .3f)) repaint(0, Fog::Y, W, Fog::H);
     for (auto *c : controls) { auto *p = proc.param(c->param); if (std::abs(p->getValue() - c->drawn[look()]) > 1e-5f) { c->repaint(); if (c->param == shown) repaint(DISPLAY); } else if (proc.midiLearn.isLearning(p->getParameterIndex())) c->repaint(); }
     if (note.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > noteEnd) { note = {}; repaint(DISPLAY); }
     if (seen != soundName()) { seen = soundName(); repaint(DISPLAY); }
@@ -380,6 +475,7 @@ DoedelEditor::DoedelEditor(DoedelProcessor &p) : AudioProcessorEditor(p), panel(
         swtd::Found f; if (auto *k = dynamic_cast<dd_ui::Control *>(&c)) { f.param = proc.param(k->param); f.label = DEF[k->param].name; }
         else if (auto *b = dynamic_cast<dd_ui::Bead *>(&c)) f.label = DEF[b->param].name;
         else if (auto *w = dynamic_cast<dd_ui::Word *>(&c)) f.label = DEF[w->param].name;
+        else if (&c == &panel.cord) { f.param = proc.param(MIST); f.label = DEF[MIST].name; }
         else if (&c == &panel.pipe) f.label = Bagpipe::onDisc(at) != Bagpipe::NOWHERE ? "THE BROOCH" : panel.pipe.drone(at) >= 0 ? "A DRONE" : "";
         else if (&c == &panel) f.label = panel.at(at);
         return f; });

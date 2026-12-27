@@ -8,7 +8,7 @@ if __name__=='__main__':
     ev=[]; t=.5; seq=scottish() if sys.argv[1]!='german' else german()
     for n,L in seq: ev+=[(t,'on',WH[n]),(t+L*.93,'off',WH[n])]; t+=L
     if sys.argv[1]=='split':
-        ev.insert(0,(0,'set','20 1')); b=.5
+        ev.insert(0,(0,'set','21 1')); b=.5
         for k,L in ((48,4.),(48,4.),(52,4.),(50,4.),(48,4.),(53,4.),(50,4.),(48,8.)): ev+=[(b,'on',k),(min(t,b+L*.97),'off',k)]; b+=L
         ev=[e for e in ev if e[0]<=t+.01]
     open(sys.argv[2],'w').write('\n'.join(f'{a:.3f} {b} {c}' if b!='set' else f'0 set {c}' for a,b,c in ev))

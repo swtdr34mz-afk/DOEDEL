@@ -21,6 +21,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "HOLD", "The drones go on without you. Switch it off, or stop your DAW, and they end." },
     { 'H', "Bag and tape", "" },
     { 'R', "BAG", "Small and firm: it starts and stops at once. Big and soft: it wails when you begin, sways, and when you let go of everything it sinks and moans until the last drone breaks off." },
+    { 'R', "MIST", "Pull the tassels down (on the German the two wooden plugs) and the piper walks away, over the water: duller, softer, more of him comes back from the hills, and the wind carries him here and there while he plays. Double-click: he stands beside you again. It is part of a sound." },
     { 'R', "SAG", "The arm gives way at every new tone. It remembers your choice." },
     { 'R', "TAPE", "Recorded on tape: warmer, darker, loud moments bend softly. No hiss, no crackle." },
     { 'H', "The brooch", "" },

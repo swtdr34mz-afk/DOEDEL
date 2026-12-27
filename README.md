@@ -8,6 +8,7 @@ VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone fo
 - **SCOTTISH / GERMAN**: the whole surface changes, each pipe keeps its own knobs, scale and root. **SPLIT**: both at once, one under each hand
 - **JUICE**: how fat the step between two tones is. **GRACE**: the ornaments, played for you
 - **DRONES**, **BEAT**, a stone on every drone to stop it, **HOLD**
+- **MIST**: pull the tassels down and the piper walks away, over the water
 - **SCALE** on the white or black keys, tuned pure or equal; **OCT**, **SAG**, **BAG**, **TAPE**, MPE, MTS-ESP
 
 ## Build

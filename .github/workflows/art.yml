@@ -1,4 +1,4 @@
-# the panel's pictures, rendered in shares side by side (tools/design/jobs.txt). Runs only when a branch art/... is pushed.
+# the panel's pictures, rendered in shares side by side (tools/design/jobs.txt; which of them: tools/design/now.txt, one machine per line). Runs only when a branch art/... is pushed.
 name: art
 on:
   push:
@@ -9,14 +9,22 @@ concurrency:
   group: art-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.l.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "jobs=$(jq -Rcn '[inputs|select(length>0)]' tools/design/now.txt)" >> "$GITHUB_OUTPUT"
   render:
+    needs: list
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # (tools/design/jobs.txt)
-        job: [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, b00, b01, b02, b03, b10, b11, b12, b13, b20, b21, b22, b23, c00, c01, c02, c03, c10, c11, c12, c13, c20, c21, c22, c23, d00, d01, d02, d03, d10, d11, d12, d13, d20, d21, d22, d23]
+        job: ${{ fromJSON(needs.list.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
