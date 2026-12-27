@@ -6,6 +6,7 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from mathutils import Vector
 out,pct,spp,what=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; os.makedirs(out,exist_ok=True); GER='german' in what; LOOK='look' in what; EM=0. if 'panel' in what else 1.; fine=pct>70
+PULL,THROW=float(os.environ.get('PULL','1')),1.4      # MIST: how far the tassels are pulled out (0..1), below 0: no cord at all
 # ---------------------------------------------------------------- places, also read by draft.py
 KX=[588+159*i for i in range(6)]; KY=(566,786); VAL=[.46,.70,.80,.95,.60,.72, .40,.55,.50,.40,.52,.66]; BIG=(210,668); BIGV=.62; SW=(84,186,330); HEAD=57; DY=470; DSW=(70,291); TY=907; BRO=(210,268); BZ=1.06; MR=1.24; APR=(20,436,1480,944); STRAP=(12,101)
 R1,R2=.60,.66       # a small ring of stones, and its outer edge
@@ -127,12 +128,12 @@ def frame(P):
     P=np.asarray(P,'f8'); D=np.gradient(P,axis=0); D/=np.linalg.norm(D,axis=1)[:,None]+1e-9; N=np.zeros_like(P); v=np.array([.01,.02,1.]); 
     for i in range(len(P)): v=v-D[i]*v.dot(D[i]); v/=np.linalg.norm(v)+1e-9; N[i]=v
     return P,D,N,np.cross(D,N)
-def rope(P,r=.05,pitch=.34,mats=SILK,closed=False,name='rope'):
-    P,D,N,B=frame(P); d=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); a=np.linspace(0,2*pi,14,endpoint=False)
+def rope(P,r=.05,pitch=.34,mats=SILK,closed=False,name='rope',off=0.):
+    P,D,N,B=frame(P); d=off+np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); a=np.linspace(0,2*pi,14,endpoint=False)
     for k,m in enumerate(mats):
         th=2*pi*(d/pitch+k/len(mats)); rs=r*.56; C_=P+(N*np.cos(th)[:,None]+B*np.sin(th)[:,None])*r*.52; _,D2,N2,B2=frame(C_); V=C_[:,None]+rs*(N2[:,None]*np.cos(a)[None,:,None]+B2[:,None]*np.sin(a)[None,:,None]); grid(V,m,name,True,gx=np.repeat((d/.018)[:,None],14,1),gy=np.repeat(a[None],len(P),0))
-def braid(P,w=.15,t=.055,pitch=.42,name='braid'):      # three flat laces
-    P,D,N,B=frame(P); d=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); a=np.linspace(0,2*pi,18,endpoint=False); e=2/4.; c,s_=np.sign(np.cos(a))*np.abs(np.cos(a))**e,np.sign(np.sin(a))*np.abs(np.sin(a))**e
+def braid(P,w=.15,t=.055,pitch=.42,name='braid',off=0.):      # three flat laces
+    P,D,N,B=frame(P); d=off+np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); a=np.linspace(0,2*pi,18,endpoint=False); e=2/4.; c,s_=np.sign(np.cos(a))*np.abs(np.cos(a))**e,np.sign(np.sin(a))*np.abs(np.sin(a))**e
     for k in range(3):
         th=2*pi*(d/pitch+k/3); C_=P+B*(np.sin(th)*w*.52)[:,None]+N*(np.sin(2*th)*t*.55)[:,None]; _,D2,N2,B2=frame(C_); N2=N-D2*(N*D2).sum(1)[:,None]; N2/=np.linalg.norm(N2,axis=1)[:,None]; B2=np.cross(D2,N2); grid(C_[:,None]+B2[:,None]*(c*w*.30)[None,:,None]+N2[:,None]*(s_*t*.5)[None,:,None],LEA,name,True)
 def spline(W,n=500):
@@ -140,8 +141,8 @@ def spline(W,n=500):
     W=np.array(W,'f8'); d=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(W,axis=0),axis=1))]); return CubicSpline(d,W)(np.linspace(0,d[-1],n))
 def wind(i,u,turns,w,r,fn=rope,**k):      # wound round a pipe
     x,y,z,R=onpipe(i,u); al=P3[i][2][2]; t=np.linspace(0,2*pi*turns,int(110*turns)); s_=(t/(2*pi*turns)-.5)*w; RR=R+r*.9; fn(np.stack([x+s_*math.cos(al)-RR*np.cos(t)*math.sin(al),y+s_*math.sin(al)+RR*np.cos(t)*math.cos(al),z+RR*np.sin(t)],-1),r,**k) if fn is rope else fn(np.stack([x+s_*math.cos(al)-RR*np.cos(t)*math.sin(al),y+s_*math.sin(al)+RR*np.cos(t)*math.cos(al),z+RR*np.sin(t)],-1),**k)
-def tassel(x,y,z,L=.95,r=.14,down=(0.04,-1.)):
-    r_=np.random.default_rng(int(x*100)%997); d=np.array([*down,0.]); d/=np.linalg.norm(d); sd=np.array([-d[1],d[0],0]); a=np.linspace(0,2*pi,9,endpoint=False); h=np.array([x,y,z])
+def tassel(x,y,z,L=.95,r=.14,down=(0.04,-1.),seed=None):
+    r_=np.random.default_rng(int(x*100)%997 if seed is None else seed); d=np.array([*down,0.]); d/=np.linalg.norm(d); sd=np.array([-d[1],d[0],0]); a=np.linspace(0,2*pi,9,endpoint=False); h=np.array([x,y,z])
     prof=[(.03,0),(.075,.02),(.105,.07),(.100,.13),(.070,.175),(.082,.19),(.082,.225),(.066,.24)]; t=np.linspace(0,2*pi,40,endpoint=False); V=np.array([h+d*q+sd*np.cos(t)[:,None]*k+np.array([0,0,1.])*np.sin(t)[:,None]*k for k,q in prof]); grid(V,SILK[2],'head',True,gx=np.repeat(t[None]*14,8,0),gy=np.repeat(np.arange(8)[:,None]*2.,40,1))
     for i in range(150):
         ph=r_.uniform(0,2*pi); q=math.sqrt(r_.uniform(0,1)); s0=.066*q; s1=r*q*r_.uniform(.8,1.25); l=L*r_.uniform(.88,1.04); u=np.linspace(0,1,16); wv=r_.normal(0,.010)*np.sin(u*5+ph); C_=h+d*(.22+u*l)[:,None]+sd*((s0+(s1-s0)*u**.7)*math.cos(ph)+wv)[:,None]+np.array([0,0,1.])*np.maximum((s0+(s1-s0)*u**.7)*math.sin(ph)*.7+ -.55*z*u**1.3,.02-z)[:,None]; _,D,N,B=frame(C_); w=.0085; grid(C_[:,None]+w*(N[:,None]*np.cos(a)[None,:,None]+B[:,None]*np.sin(a)[None,:,None]),SILK[0 if i%5 else 2],'fringe',True,gx=np.repeat(u[:,None]*60,9,1),gy=np.repeat(a[None],16,0))
@@ -163,12 +164,14 @@ else:
     a,b=onpipe(0,find(0,'swell',1)-.30),onpipe(1,find(1,'swell',1)+.10); braid(spline([(a[0],a[1]-.33,a[2]+.10),(a[0]+.06,a[1]-.46,.30),(b[0]-.05,b[1]+.44,.30),(b[0],b[1]+.32,b[2]+.12)]))
     for px,py,l in ((1288,226,.62),(1350,232,.66)):      # the plugs that hang from them, on a lace
         x0=onpipe(0,U(px-40,0,.5)[0]-P3[0][2][0]); lace=spline([(x0[0],x0[1]-x0[3]+.02,x0[2]+.05),(x0[0]+.03,x0[1]-x0[3]-.10,.12),W3(px+6,py+14,.06),W3(px,py+34,.10)],200); rope(lace,.020,.12,[LEA]*2); x,y,z=W3(px,py+30,.12); o=link(lathe([(.03,0),(.085,.02),(.10,.06),(.085,.10),(.060,.14),(.066,.18),(.105,.24),(.100,.30),(.045,l),(.02,l+.02)],WD.m,40),'plug',None,(x,y,z),(pi/2,0,.0)); o.rotation_euler=(pi/2+.06,0,math.radians(3))
-# ---------------------------------------------------------------- what hangs over the apron between the knobs
-if not GER:
-    rope(spline([W3(330,404,.62),W3(380,420,.42),W3(424,446,.20),W3(446,500,.17),W3(438,570,.17),W3(444,640,.20)]),.050); rope(spline([W3(330,410,.56),W3(372,432,.36),W3(406,462,.18),W3(424,520,.17),W3(430,600,.17),W3(418,690,.20)]),.050); tassel(*W3(444,640,.24),1.15,.17,(.02,-1.)); tassel(*W3(418,690,.26),1.15,.17,(-.03,-1.))
+# ---------------------------------------------------------------- what hangs over the apron between the knobs: MIST. The cord runs through, always on the same way; what hangs on it comes along
+def drawn(W,fn,*a,**k):
+    P=spline(W,2000); d=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); off=(1-PULL)*THROW; e=d[-1]-off; n=int(np.searchsorted(d,e)); E=np.array([np.interp(e,d,P[:,i]) for i in range(3)]); P=np.concatenate([P[:n],E[None]]); fn(P[::4] if (len(P)-1)%4==0 else np.concatenate([P[::4],E[None]]),*a,off=off,**k); return E
+if PULL<0: pass
+elif not GER:
+    for W,dz,down,at in (([W3(330,404,.62),W3(380,420,.42),W3(424,446,.20),W3(446,500,.17),W3(438,570,.17),W3(444,640,.20)],.04,(.02,-1.),(444,640)),([W3(330,410,.56),W3(372,432,.36),W3(406,462,.18),W3(424,520,.17),W3(430,600,.17),W3(418,690,.20)],.06,(-.03,-1.),(418,690))): x,y,z=drawn(W,rope,.050); tassel(x,y,.20+dz,1.15,.17,down,int(U(*at,.20+dz)[0]*100)%997)
 else:
-    braid(spline([W3(330,404,.62),W3(380,420,.42),W3(428,446,.20),W3(448,500,.15),W3(440,580,.15),W3(446,660,.17)]),.17); braid(spline([W3(330,410,.56),W3(372,432,.36),W3(404,462,.18),W3(422,520,.15),W3(430,610,.15),W3(418,706,.17)]),.17)
-    for px,py,r in ((446,664,.03),(418,710,-.05)): x,y,z=W3(px,py,.20); o=link(lathe([(.03,0),(.10,.02),(.125,.07),(.10,.12),(.072,.17),(.080,.22),(.130,.30),(.126,.38),(.055,1.36),(.02,1.40)],WD.m,48),'plug',None,(x,y,z),(pi/2,0,r))
+    for W,oy,r in (([W3(330,404,.62),W3(380,420,.42),W3(428,446,.20),W3(448,500,.15),W3(440,580,.15),W3(446,660,.17)],-.04,.03),([W3(330,410,.56),W3(372,432,.36),W3(404,462,.18),W3(422,520,.15),W3(430,610,.15),W3(418,706,.17)],-.04,-.05)): x,y,z=drawn(W,braid,.17); o=link(lathe([(.03,0),(.10,.02),(.125,.07),(.10,.12),(.072,.17),(.080,.22),(.130,.30),(.126,.38),(.055,1.36),(.02,1.40)],WD.m,48),'plug',None,(x,y+oy,.20),(pi/2,0,r))
 # ---------------------------------------------------------------- leather: the apron and the strap, tooled
 def leather(name,box_,r,z0,tool,seed):      # straight on the picture, so a trapeze under the camera
     OL=np.array([U(a_,b_,z0) for a_,b_ in rrect(box_[0],box_[1],box_[2],box_[3],r*100)]); ax,by=OL.min(0); bx,ay=OL.max(0); ppu=200 if fine else 120; w,h=int((bx-ax)*ppu),int((ay-by)*ppu); X,Y=np.meshgrid(np.linspace(ax,bx,w,dtype='f4'),np.linspace(ay,by,h,dtype='f4')); z=tool(X,Y); cl=Q.field(X.shape,2.2*ppu,1.7*ppu,seed,5); sc=Q.lines(X.shape,int(w*h/ppu**2*1.6),.5*ppu,seed+1,1.2,1)**2; dust=np.zeros_like(X); rg=np.random.default_rng(seed+2)
@@ -257,4 +260,11 @@ sky('sky',(-2.,9.,17.),16,11,K1,1.9,(.35,-.1,0),(.11,.16,1)); world((.030,.040,.
 cam=bpy.data.cameras.new('c'); cam.sensor_width=36; cam.lens=36*DIST/15.; co=bpy.data.objects.new('c',cam); s.collection.objects.link(co); s.camera=co; co.location=(0,-math.sin(TILT)*DIST,math.cos(TILT)*DIST); co.rotation_euler=(TILT,0,0); cam.dof.use_dof=True; cam.dof.focus_distance=DIST-.5; cam.dof.aperture_fstop=3.2
 r=s.render; r.resolution_x=1500; r.resolution_y=960; r.resolution_percentage=pct; s.cycles.max_bounces=6; s.cycles.glossy_bounces=3; s.cycles.diffuse_bounces=3; s.cycles.transmission_bounces=2; s.cycles.blur_glossy=.4; s.cycles.sample_clamp_indirect=6; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.015; s.cycles.denoising_prefilter='ACCURATE'; s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'; suf=''
 if len(sys.argv)>8: x,y,w,h=map(float,sys.argv[5:9]); r.use_border=True; r.use_crop_to_border=True; r.border_min_x=x/1500; r.border_max_x=(x+w)/1500; r.border_min_y=1-(y+h)/960; r.border_max_y=1-y/960; suf=sys.argv[9] if len(sys.argv)>9 else ''
+
+if 'mask' in what:      # white where the cloth lies free: there the mist drifts
+    def flat(n,v): m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; t.nodes.clear(); e=t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(v,v,v,1); o=t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(e.outputs[0],o.inputs[0]); return m
+    B_,W_=flat('black',0.),flat('white',1.)
+    for o in s.objects:
+        if o.type=='MESH' and o.visible_camera: o.data.materials.clear(); o.data.materials.append(W_ if o.name.startswith('cloth') else B_)
+    s.world.node_tree.nodes.clear(); s.cycles.max_bounces=0
 r.image_settings.color_mode='RGBA'; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'; go(out+'/%s%s.exr'%(what,suf),spp)
