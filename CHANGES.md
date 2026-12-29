@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: when a DAW resets all controllers (CC 121) the sustain pedal is up again, no note stays held. <!-- no-announce -->
 
 ## 1.1
 - MIST, wished for by a user: pull the tassels down and the piper walks away, over the water. Duller, softer, more of him comes back from the hills, and the wind carries him here and there
