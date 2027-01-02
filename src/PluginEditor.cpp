@@ -332,7 +332,7 @@ Panel::Panel(DoedelProcessor &p) : proc(p), pipe(*this), cord(*this)
     for (int i = 0; i < 13; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); const auto s = Control::shape(i); c->setBounds(juce::roundToInt(s.x) - s.side / 2, juce::roundToInt(s.y) - s.side / 2, s.side, s.side); addAndMakeVisible(c); }
     for (int i = 0; i < 13; i++) addAndMakeVisible(words.add(new Word(*this, i, i < 4 ? SAG : i < 8 ? TAPE : i < 10 ? INST : OCT, i < 8 ? i % 4 : i < 10 ? i - 8 : i - 10)));
     addAndMakeVisible(cord);
-    help.withZoom().withManual(kManual, juce::String::fromUTF8("D\xc3\x96" "DEL")); help.setBounds(329, 43, 28, 28); addAndMakeVisible(help); kofi.setBounds(365, 43, 28, 28); addAndMakeVisible(kofi);
+    help.withTuning(proc.tuning).withZoom().withManual(kManual, juce::String::fromUTF8("D\xc3\x96" "DEL")); help.setBounds(329, 43, 28, 28); addAndMakeVisible(help); kofi.setBounds(365, 43, 28, 28); addAndMakeVisible(kofi);
     entry.setBounds(NAME.reduced(2, 5)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120a04)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, HOT); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry); entry.toFront(false);

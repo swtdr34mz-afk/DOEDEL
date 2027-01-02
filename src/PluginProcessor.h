@@ -108,7 +108,9 @@ private:
     void swap(int from, int to);
     int engine(int note) const { return splitNow ? (note < ddp::SPLITKEY ? ddp::GERMAN : ddp::SCOTTISH) : instNow; }
     void silence(); void choose(); void controls(bool atOnce = false); void phrase(int samples); void render(float *, float *, int);
+public:
     dp::Pipes pipe[ddp::NPIPES]; dp::Tape tape; dp::Mist mist; pk::Brake brake; swtd::Tuning tuning; scales::Tone tone[128] {}; bool retune = false;
+private:
     struct Down { int note = 0, ch = 1; };
     struct Hand { Down held[32]; int n = 0, solo = -1, ch = 1, left = 0; void press(Down); void lift(int note); } hand[ddp::NPIPES];      /* the keys that are down, the last one sounds; how long the last tone still rings on */
     bool splitNow = false, pedal = false, waits[128] {}, isDown[128] {}; int instNow = 0;
