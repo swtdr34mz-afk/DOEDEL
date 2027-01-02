@@ -23,9 +23,9 @@ inline float german(float hz) { static const float L[18] = {-9, -9, -10, -12, -1
 constexpr float DEEPER = .72f;      /* octaves its hill lies lower */
 struct Knobs { int kind = SCOTTISH; int root = 62; float drones = .5f, reed = .5f, warm = .5f, life = .5f, beat = .4f, wood = .5f, room = .3f, size = .5f, volume = .6f, sloppy = .5f, juice = 0;      /* juice: how fat a change of tone is. 0 = bare fingers (the German one, approved so) */
     float rough = 0, soft = 0;      /* rough: the rattle of a real reed (theirs: 30 dB under the tone, ours without it 41). soft: how much the bag wails when it is struck in and when it dies */
-    float vib = -1, grace = 0, up = .24f, bag = 1; int oct = 0; bool pureOn = true, on[3] = {true, true, true}; const float *semis = nullptr;      /* vib < 0: as deep as juice. up: how long the bag takes to fill. semis: another tuning (MTS-ESP), 128 keys */
+    float vib = -1, grace = 0, up = .24f, bag = 1; int oct = 0; bool pureOn = true, on[3] = {true, true, true}; const float *semis = nullptr; float shift = 0;      /* shift: the concert pitch in semitones, without another tuning. vib < 0: as deep as juice. up: how long the bag takes to fill. semis: another tuning (MTS-ESP), 128 keys */
     float depth() const { return vib < 0 ? juice : vib; }
-    float hz(int st) const { const int k = root - 12 * oct; if (semis) return mtof((float)(k + st) + semis[std::max(0, std::min(127, k + st))]); return mtof((float)k) * (pureOn ? pure(st) : std::exp2((float)st / 12)); } };
+    float hz(int st) const { const int k = root - 12 * oct; if (semis) return mtof((float)(k + st) + semis[std::max(0, std::min(127, k + st))]); return mtof((float)k + shift) * (pureOn ? pure(st) : std::exp2((float)st / 12)); } };
 /* N overtones of one phase, a block at a time: what a compiler can do four or eight at once. Within a block (a third of a millisecond) the pitch stands */
 template <int N> struct Bank { float ar[N]{}, ai[N]{}, dr[N]{}, di[N]{}, pr[N]{}, pi[N]{}, rr[N]{}, ri[N]{};
     void run(double from, double to, int n, float *out) {
@@ -116,7 +116,7 @@ struct Pipes {
     Knobs s; Bag bag; Reed drone[3]; Chanter ch; Near near[2]; Reverb rev; Brake brake; float sr = 48000, dg = 0; int at = 0, hush = 0; float b1[CB]{}, b2[CB]{}, b3[CB]{}, bm[CB]{}; Rng dice;
     void prepare(float x) { sr = x; bag.r.s = 77771; ch.r.s = 1234577; ch.jr.s = 0x9e3779b9u; ch.rr.s = 0x51ed270bu; dice.s = 424243; drone[1].own = .72f; drone[2].own = 1.22f; for (auto &n : near) n.init(x); rev.init(x); brake.prepare(x, .8f); setup(); }
     void setup() {
-        const float base = mtof((float)s.root); int down = s.oct; while (down > 0 && base * .25f * std::exp2(-(float)down) < 27) --down;      /* OCT: the drones go along as far as there is something to hear */
+        const float base = mtof((float)s.root + s.shift); int down = s.oct; while (down > 0 && base * .25f * std::exp2(-(float)down) < 27) --down;      /* OCT: the drones go along as far as there is something to hear */
         static const float START[3] = {.34f, .46f, .40f}; float sum = 1e-9f;
         for (int i = 0; i < 3; ++i) { Reed &d = drone[i]; if (d.r.s == Rng().s) d.r.s = 991u * (uint32_t)(i + 3); d.hz = base * std::exp2(-(float)down) * (i == 0 ? .25f : s.kind == GERMAN ? .375f : .5f); if (s.semis) { const int k = std::max(0, std::min(127, s.root - 12 * down - (i == 0 ? 24 : s.kind == GERMAN ? 17 : 12))); d.hz = mtof((float)k + s.semis[k]); } d.starts = START[i]; d.off = i == 0 ? -.8f * s.beat : (i == 1 ? 1.6f : -2.1f) * s.beat; int n = i ? KB / 2 : KB; while (n > 1 && d.hz * n > 9000) --n; if (s.kind == GERMAN && i == 2) n = 0;      /* two drones, a fifth */
             for (int k = n; k < d.n; ++k) d.bk.ar[k] = d.bk.ai[k] = 0;
