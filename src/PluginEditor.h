@@ -4,6 +4,7 @@
  * in a ring of amber stones. Everything is rendered (tools/design/scene.py), twice for each pipe: dark, and with everything alight. Light from inside shows what sounds and what is set:
  * the stones up to a knob's value, the holes that are open for the tone, the drones that hum, the tones on the brooch. */
 #pragma once
+#include "../common/SwtdPicture.h"
 #include "PluginProcessor.h"
 #include "Pictures.h"
 #include "SwtdKofi.h"
@@ -171,5 +172,6 @@ private:
     std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card; double nearBefore = 0;
     double wanted() const;
     DoedelProcessor &proc; bool ready = false;
+    swtd::SoftWindow softWindow { *this };      /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DoedelEditor)
 };
